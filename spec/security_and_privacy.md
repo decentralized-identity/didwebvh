@@ -16,6 +16,7 @@ Implementations of `did:webvh` **MUST** mitigate the following classes of attack
   - **Mitigations (non-exhaustive):**
     - **Resolver cache-and-compare:** Resolvers **SHOULD** remember the latest `versionId` previously observed for a DID and **SHOULD** warn or fail resolution when presented with a truncated log.
     - **Witness verification:** Where DID Controllers utilize witnesses, resolvers **MUST** verify that all entries are properly witnessed according to the [Witness Verification](#did-witnesses) section of this specification. Notably, witness proofs of unpublished or truncated entries **MUST** be ignored.
+    - **Heartbeat:** For a DID with a `heartbeat`, a truncated log is detected once the current time passes the [[ref: heartbeat deadline]] of its last entry, and the DID is deactivated. A heartbeat limits how long a truncated log can be passed off as current, to at most one heartbeat period. See [Heartbeat](#heartbeat).
     - **Multi-source resolution:** Resolvers **MAY** attempt retrieval from multiple [`did:webvh` Watchers](#did-watchers) and detect divergence in latest entries.
     - **End-to-end TLS:** While signatures detect per-entry tampering, use of TLS **SHOULD** be enforced to reduce opportunities for active truncation in transit.
 
@@ -60,6 +61,10 @@ Residual risks include:
   - Additional good security practices **SHOULD** also be followed, such as using hardware security modules (HSMs) or secure enclaves for key storage, enforcing strong access controls, maintaining secure backups of critical keys, and performing regular key rotations.
 - Weaknesses in underlying cryptographic algorithms after deployment.
 - Misconfiguration of cache control or TTL values.
+- Limits of the heartbeat.
+  - The heartbeat is checked against the `versionTime` that the [[ref: DID Controller]] puts in each entry, not against when the entry was published. Because a resolver rejects only `versionTime` values in the future, a holder of authorized keys can sign entries in advance with later `versionTime` values and publish them later, so that the DID appears to be maintained. Committing to next keys limits this to the keys committed in each entry, but does not prevent it.
+  - A heartbeat that is too short for the [[ref: DID Controller]]'s publishing process, including collecting [[ref: witness]] proofs, can deactivate a DID by accident. The deactivation is permanent.
+  - Resolvers that ignore the [[ref: heartbeat deadline]] when caching can return a DID that has since been deactivated.
 - Implementation errors in DID resolvers or controllers.
 - Resolvers operating in contexts where they may encounter large numbers of previously-unseen DIDs — such as open verification services — face elevated resource exhaustion risk and are advised to implement rate limiting and monitoring for abusive resolution patterns, with the ability to block offending sources.
 
@@ -231,7 +236,7 @@ verification algorithm in this specification.
 
 **Transport:** HTTPS only; no auto 3xx; reject IP literals before & after percent-decoding; reject private/loopback/link-local DNS resolutions in production; normalize percent-encoding case; validate path segments after decoding (`.`, `..`, `/`, `\`, NUL, leading/trailing whitespace); enforce max response size with `Content-Length` first; enforce a wall-clock timeout.
 
-**Log structure:** unbroken `1, 2, 3, ...` version sequence; strictly increasing UTC ISO8601 `versionTime`; every `versionTime` ≤ now (bounded skew); `entryHash` chain verified for every entry; `method` is an explicitly supported value (never silently downgraded).
+**Log structure:** unbroken `1, 2, 3, ...` version sequence; strictly increasing UTC [[spec:ISO8601]] `versionTime`; every `versionTime` ≤ now (bounded skew); `entryHash` chain verified for every entry; `method` is an explicitly supported value (never silently downgraded).
 
 **SCID & identity:** first entry's `parameters.scid` is the genesis self-hash; every entry's `state.id` parses as a `did:webvh` DID; every entry's `state.id` [[ref: SCID]] equals first entry's `parameters.scid` and [[ref: SCID]] in the DID; requested DID matches at least one entry's `state.id`; `portable: true` only in first entry; [[ref: SCID]] never changes.
 
@@ -246,6 +251,8 @@ hashes to a value in the previous entry's `nextKeyHashes` and has not signed
 an earlier entry
 (or, for an upgrading entry, as defined in [Upgrading from v1.0 to
 v2.0](#upgrading-from-v10-to-v20)).
+
+**Heartbeat:** `heartbeat` is a valid, non-zero [[spec:ISO8601]] [duration](https://www.rfc-editor.org/rfc/rfc3339#appendix-A), and is never changed once set; every entry's `versionTime` is before the previous entry's [[ref: heartbeat deadline]] (no tolerance), else processing stops at the previous entry and the DID is deactivated; the current time is no later than the last entry's heartbeat deadline plus tolerance, else the DID is deactivated; cached results are not served past the deadline, whatever the `ttl`.
 
 **Witnesses:** `threshold` is positive integer ≤ count of distinct `witnesses[].id`; all `witnesses[].id` distinct; threshold met by counting verified proofs from distinct witness identifiers, not total proof count; each accepted proof's `versionId` corresponds to an entry in the `did.jsonl` being verified; proofs verified with key from the `did:key` body; `did:key` DID URL in proofs references the same key material in body and fragment (multibase values byte-equal).
 

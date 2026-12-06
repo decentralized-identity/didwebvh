@@ -302,6 +302,15 @@ described in [Upgrading a DID](#upgrading-a-did).
 11. **Parallel `did:web` DIDs.** The implicit services are no longer added
     when publishing a parallel `did:web` [[ref: DIDDoc]]. See [Publishing a
     Parallel `did:web` DID](#publishing-a-parallel-didweb-did).
+12. **Heartbeat.** The new, optional `heartbeat` [[ref: parameter]] (an
+    [[spec:ISO8601]] [duration](https://www.rfc-editor.org/rfc/rfc3339#appendix-A)) can be set in any v2.0 entry, and cannot then
+    be changed or removed. Resolvers check the time between entries, and
+    between the last entry and the current time. If an entry is late, the
+    DID is deactivated: processing stops at the last on-time entry, and
+    `"deactivated": true` is returned instead of the current
+    [[ref: DIDDoc]]. Cached results are not served after the heartbeat
+    deadline, whatever the `ttl`. Resolution metadata includes `heartbeat`
+    when it is set. See [Heartbeat](#heartbeat).
 
 **Unchanged.** The permitted hash algorithm (SHA-256) and cryptosuite
 (`eddsa-jcs-2022`), the [[ref: entry hash]] calculation and `versionId`

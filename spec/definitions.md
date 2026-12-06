@@ -97,10 +97,13 @@ sort of microledger. The generated [[ref: entry hash]] is subsequently included 
 `versionId` of the [[ref: log entry]] and **MUST** be verified by a
 resolver.
 
-[[def: ISO8601, ISO8601 String]]
+[[def: heartbeat, heartbeats, heartbeat deadline, heartbeat deadlines]]
 
-~ A date/time expressed using the [ISO8601
-Standard](https://en.wikipedia.org/wiki/ISO_8601).
+~ An optional commitment by a [[ref: DID Controller]] to publish a valid new
+[[ref: log entry]] at least once in every period set by the `heartbeat`
+[[ref: parameter]], measured by the entries' `versionTime` values. The *heartbeat deadline* of an entry is its
+`versionTime` plus that period. If no valid new entry with a `versionTime` before the
+deadline is published, the DID is deactivated. See [Heartbeat](#heartbeat).
 
 [[def: JSON Canonicalization Scheme]]
 
