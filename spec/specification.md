@@ -1052,9 +1052,7 @@ To verify the [[ref: SCID]] of a `did:webvh` DID being resolved, the resolver
 5. Remove the [[ref: data integrity]] proof property from the [[ref: DID log entry]].
 6. Treat the resulting [[ref: log entry]] as a string and do a text replacement of the `scid`
    value from Step 2 with the literal string `{SCID}`. Then replace the
-   `versionId` property value with the signing key string from Step 4. These
-   **MUST** be done in this order, so that the text replacement does not
-   apply to the signing key string.
+   `versionId` property value with the signing key string from Step 4.
 7. Use the result and the hash algorithm (from Step 3) as input to the function
    defined in the [Generate SCID](#generate-scid) section (above).
 8. The output string **MUST** match the `scid` extracted
