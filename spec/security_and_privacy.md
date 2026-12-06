@@ -56,7 +56,7 @@ Residual risks include:
 - Compromise of the web hosting infrastructure serving the DID resources.
   - While this can impact access to the DID Log and associated files, it does not compromise the integrity of the log entries themselves, nor the verifiability of the DID.
 - Compromise of controller private keys.
-  - [Pre-rotation keys](#pre-rotation-key-hash-generation-and-verification) limit this risk: a compromised key that has already signed an entry cannot sign another, and a key committed in `prerotationHashes` but not yet used is not revealed. A [[ref: DID Controller]] can also commit the hash of a recovery key, held in cold storage, in each entry's `prerotationHashes`, so that it can regain control if the keys it intended to use next are lost or compromised.
+  - [Committed next keys](#next-key-hash-generation-and-verification) limit this risk: a compromised key that has already signed an entry cannot sign another, and a key committed in `nextKeyHashes` but not yet used is not revealed.
   - Additional good security practices **SHOULD** also be followed, such as using hardware security modules (HSMs) or secure enclaves for key storage, enforcing strong access controls, maintaining secure backups of critical keys, and performing regular key rotations.
 - Weaknesses in underlying cryptographic algorithms after deployment.
 - Misconfiguration of cache control or TTL values.
@@ -65,13 +65,13 @@ Residual risks include:
 
 ### Integrity Protection and Update Authentication
 
-All DID operations (create, update, deactivate) are integrity-protected by the cryptographic verification of [[ref: DID Log entries]]. Update authentication is provided by verifying the [[ref: DID Controller]]'s proof(s) against the keys authorized for the entry: the first entry's `updateKeys`, or a [[ref: pre-rotation]] key committed in the previous entry's `prerotationHashes` that has not signed an earlier entry (see [Authorized Keys](#authorized-keys)).
+All DID operations (create, update, deactivate) are integrity-protected by the cryptographic verification of [[ref: DID Log entries]]. Update authentication is provided by verifying the [[ref: DID Controller]]'s proof(s) against the keys authorized for the entry: the keys bound into the [[ref: SCID]] for the first entry, or a key committed in the previous entry's `nextKeyHashes` that has not signed an earlier entry (see [Authorized Keys](#authorized-keys)).
 
 Because a `did:webvh` DID document and its associated log entries are self-certifying, they can be verified and trusted regardless of how they are retrieved — whether directly from the host, via a cache, through a CDN, from a [DID Watcher](#did-watchers), or via a trusted resolver service. The verification process ensures authenticity and integrity independent of the transport channel.
 
 ### Authentication Characteristics
 
-The authentication of DID updates is based on possession of the private keys associated with the keys in the first entry's `updateKeys` and the [[ref: pre-rotation]] keys committed in `prerotationHashes`. The security of the DID therefore depends on the strength of these keys, their secure storage, and the cryptographic algorithms used.
+The authentication of DID updates is based on possession of the private keys associated with the keys that sign the first entry, which are bound into the [[ref: SCID]], and the keys committed in `nextKeyHashes`. The security of the DID therefore depends on the strength of these keys, their secure storage, and the cryptographic algorithms used.
 
 ### Unique Assignment of DIDs
 
@@ -165,11 +165,13 @@ the private key of an elliptic curve key pair, such as an Ed25519 key used with
 the `eddsa-jcs-2022` cryptosuite, from its public key. An attacker able to do
 so could use any public key it sees to sign an update to the DID.
 
-The required [[ref: Key Pre-Rotation]] of `did:webvh` limits this threat for
-the keys that authorize updates:
+`did:webvh` requires each entry to commit, by hash, to the keys that can
+sign the next entry, and allows each key to sign only one entry. This
+technique, known as [[ref: key pre-rotation]], limits this threat for the
+keys that authorize updates:
 
 - A key that can sign the next [[ref: log entry]] is published only as a hash,
-  in the previous entry's `prerotationHashes`. Calculating a public key from
+  in the previous entry's `nextKeyHashes`. Calculating a public key from
   its hash is not expected to become feasible with a quantum computer, so the
   attack cannot start until the key is revealed.
 - A key is revealed only when it signs an entry, and it then becomes a
@@ -184,7 +186,7 @@ Some exposure remains:
   can sign a *different* entry in the same position, starting an alternative
   log that replaces the genuine entry and every entry after it. In the
   alternative log the key has not been used, so the entry verifies, and
-  [[ref: pre-rotation]] does not prevent this. The same applies to an entry
+  committing to the next keys does not prevent this. The same applies to an entry
   that has been shared, such as with [[ref: witnesses]], but not yet
   published. For resolvers to use the alternative log, the attacker would
   also have to:
@@ -197,17 +199,17 @@ Some exposure remains:
 
   A replaced log can be detected by [[ref: watchers]] and others holding a
   copy of the earlier log, whose entries diverge from it.
-- **Keys in the DIDDoc.** Pre-rotation protects only the keys that authorize
-  updates. Verification methods in the [[ref: DIDDoc]] are public, so a
+- **Keys in the DIDDoc.** Committing to the next keys protects only the keys
+  that authorize updates. Verification methods in the [[ref: DIDDoc]] are public, so a
   [[ref: DID Controller]] **SHOULD NOT** also use a key that authorizes updates
   as a verification method in the [[ref: DIDDoc]].
 - **Witness keys.** [[ref: Witness]] `did:key` public keys are published and
-  are not pre-rotated, so an attacker able to calculate their private keys
+  are not committed to in advance, so an attacker able to calculate their private keys
   could forge witness proofs. Witnesses alone do not allow an attacker to
   extend the genuine log, because each entry also has to be signed by an
   authorized key, but they do not stop the alternative entries described
   above.
-- **DIDs not yet upgraded.** A v1.0 DID that does not use pre-rotation has its
+- **DIDs not yet upgraded.** A v1.0 DID that does not use `nextKeyHashes` has its
   update keys published in `updateKeys` and can use them repeatedly, so it does
   not have this protection until it is upgraded to v2.0.
 
@@ -234,10 +236,14 @@ verification algorithm in this specification.
 **SCID & identity:** first entry's `parameters.scid` is the genesis self-hash; every entry's `state.id` parses as a `did:webvh` DID; every entry's `state.id` [[ref: SCID]] equals first entry's `parameters.scid` and [[ref: SCID]] in the DID; requested DID matches at least one entry's `state.id`; `portable: true` only in first entry; [[ref: SCID]] never changes.
 
 **Keys & proofs:** every proof has `type: DataIntegrityProof`, the `cryptosuite`
-and `proofPurpose` required by the active `method`; `updateKeys` only in the
-first entry, which is signed by one of its keys; `prerotationHashes` explicit
-in every entry; every later entry signed by a key that hashes to a value in
-the previous entry's `prerotationHashes` and has not signed an earlier entry
+and `proofPurpose` required by the active `method`, and a
+`did:key:<multikey>#<multikey>` `verificationMethod`; no `updateKeys` in any
+v2.0 entry; the first entry's proof keys, sorted and space-separated as the
+`versionId`, reproduce the [[ref: SCID]], with no duplicate or extra proofs;
+`nextKeyHashes` explicit
+in every entry; every proof on a later entry signed by a distinct key that
+hashes to a value in the previous entry's `nextKeyHashes` and has not signed
+an earlier entry
 (or, for an upgrading entry, as defined in [Upgrading from v1.0 to
 v2.0](#upgrading-from-v10-to-v20)).
 

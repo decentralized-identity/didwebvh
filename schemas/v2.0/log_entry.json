@@ -51,15 +51,7 @@
                 "portable": {
                     "type": "boolean"
                 },
-                "updateKeys": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "minItems": 1,
-                    "uniqueItems": true
-                },
-                "prerotationHashes": {
+                "nextKeyHashes": {
                     "type": "array",
                     "items": {
                         "type": "string"
@@ -104,24 +96,12 @@
                 }
             },
             "required": [
-                "prerotationHashes"
+                "nextKeyHashes"
             ],
-            "if": {
-                "required": [
-                    "scid"
-                ]
-            },
-            "then": {
+            "not": {
                 "required": [
                     "updateKeys"
                 ]
-            },
-            "else": {
-                "not": {
-                    "required": [
-                        "updateKeys"
-                    ]
-                }
             }
         },
         "verificationMethod": {
@@ -305,7 +285,8 @@
                     "type": "string"
                 },
                 "verificationMethod": {
-                    "type": "string"
+                    "type": "string",
+                    "pattern": "^did:key:z[1-9A-HJ-NP-Za-km-z]+#z[1-9A-HJ-NP-Za-km-z]+$"
                 },
                 "created": {
                     "type": "string",
