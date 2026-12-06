@@ -55,6 +55,12 @@ The following lists the substantive changes in each version of the specification
   - Requires the `proof` of a log entry to be an array, even when it has only
     one proof. v1.0 describes `proof` as an array, but its schema also accepts
     a single proof object.
+  - Adds the optional `heartbeat` [[ref: parameter]], an [[spec:ISO8601]]
+    [duration](https://www.rfc-editor.org/rfc/rfc3339#appendix-A). Once set, it cannot be changed or turned off, and the
+    [[ref: DID Controller]] has to publish a valid new [[ref: log entry]] with a
+    `versionTime` within each heartbeat period. Otherwise the DID is deactivated as of the
+    deadline that was missed, and resolvers **MUST NOT** serve cached results past
+    it. See [Heartbeat](#heartbeat).
 
 - Version 1.0
   - Adds clarifications about the handling of default values for unspecified parameters when introduced, and defines that `null` should **NOT** be used for parameters, to ensure that the parameter data types are always retained.
