@@ -52,7 +52,7 @@ verify the log, and **MUST** terminate resolution of the DID.
 
 ### Upgrading from v1.0 to v2.0
 
-This section lists the changes from [v1.0](../v1.0) to v2.0 of this
+This section lists the changes from v1.0 [[spec:didwebvh-v1.0]] to v2.0 of this
 specification that affect a DID being upgraded, and what a
 [[ref: DID Controller]] needs to do about each. The changes that an
 implementation of v1.0 needs to make to support v2.0 are summarized in
@@ -192,10 +192,33 @@ described in item 2.
    onward can be validated against the v2.0 [log entry
    schema](https://raw.githubusercontent.com/decentralized-identity/didwebvh/refs/heads/main/schemas/v2.0/log_entry.json).
 
+7. **Witnesses.** In v1.0, each witness `id` in the `witness`
+   [[ref: parameter]] is a `did:key` DID, and witness proofs identify their
+   key with a `did:key` DID URL. In v2.0, each witness `id` is the hash of
+   the witness's public key, and the `verificationMethod` of each witness
+   proof is the key's [[ref: multikey]] (see [The `witness`
+   Parameter](#the-witness-parameter) and [Proof Verification
+   Methods](#proof-verification-methods)).
+   - A [[ref: DID Controller]] does not have to change its witnesses to
+     upgrade. A `witness` [[ref: parameter]] set in a v1.0 entry remains in
+     effect after the upgrade, with its `did:key` `id` values, until a later
+     entry replaces it. Witness proofs on the upgrading entry and later
+     entries use the v2.0 form, and a proof is attributed to a witness in
+     such a list when its key equals the [[ref: multikey]] in the body of the
+     witness's `did:key` DID.
+   - A `witness` [[ref: parameter]] set in the upgrading entry or any later
+     entry **MUST** use key hashes. A [[ref: DID Controller]] that wants its
+     witness list in the v2.0 form can set it in the upgrading entry, and,
+     as for any change to the witness list, the new list takes effect after
+     that entry is published.
+   - Witness proofs on v1.0 entries keep the v1.0 form and are verified as
+     defined in [[spec:didwebvh-v1.0]]. A witness proof on a v2.0 entry implies
+     approval of the earlier entries, including v1.0 entries, as in v1.0.
+
 ### Changes from v1.0 to v2.0 for Implementers
 
 This section is non-normative. It is written for the developers of a
-[v1.0](../v1.0) implementation, such as a DID Controller library or a
+v1.0 [[spec:didwebvh-v1.0]] implementation, such as a DID Controller library or a
 resolver, that is adding support for v2.0. It lists what is different in
 v2.0 and links to the sections that define each change. A resolver that also
 keeps v1.0 support processes each [[ref: log entry]] under the version
@@ -280,17 +303,30 @@ described in [Upgrading a DID](#upgrading-a-did).
 
    See [Authorized Keys](#authorized-keys) and [Next Key Hash Generation
    and Verification](#next-key-hash-generation-and-verification).
-8. **Proof `verificationMethod`.** A log entry proof's `verificationMethod`
-   is a `did:key:<multikey>#<multikey>` DID URL, from which the signing key
-   is taken. v1.0 requires only that it resolve to a key in `updateKeys`.
-   See [Authorized Keys](#authorized-keys).
-9. **Log entry schema.** v2.0 entries can be validated against the [v2.0 log
+8. **Proof `verificationMethod`.** The `verificationMethod` of a log entry
+   proof, and of a witness proof, is the signing key's [[ref: multikey]],
+   not a `did:key:<multikey>#<multikey>` DID URL. The resolver takes the key
+   directly from the value and never dereferences it. v1.0 requires only
+   that a log entry proof's `verificationMethod` resolve to a key in
+   `updateKeys`. See [Proof Verification
+   Methods](#proof-verification-methods) and [Authorized
+   Keys](#authorized-keys).
+9. **Witness `id` values.** Each witness `id` in a `witness`
+   [[ref: parameter]] set in a v2.0 entry is the hash of the witness's
+   public key, calculated as for `nextKeyHashes`, not a `did:key` DID. A
+   witness proof counts for a witness when the hash of its key equals the
+   witness's `id`. A witness list set in a v1.0 entry stays in effect after
+   an upgrade until it is replaced, so resolvers also match a v2.0 witness
+   proof's key against the body of a `did:key` `id`. See [The `witness`
+   Parameter](#the-witness-parameter) and item 7 of [Upgrading from v1.0 to
+   v2.0](#upgrading-from-v10-to-v20).
+10. **Log entry schema.** v2.0 entries can be validated against the [v2.0 log
    entry
    schema](https://raw.githubusercontent.com/decentralized-identity/didwebvh/refs/heads/main/schemas/v2.0/log_entry.json).
 
 **Resolution and DID URLs**
 
-10. **No implicit services.** v1.0 resolvers add `#files` and `#whois`
+11. **No implicit services.** v1.0 resolvers add `#files` and `#whois`
     services to the resolved [[ref: DIDDoc]], and resolve `/whois` and other
     DID URL paths themselves. v2.0 resolvers **MUST NOT** add services. DID
     URL paths are dereferenced only through `PathHandler`-typed services in
@@ -299,13 +335,13 @@ described in [Upgrading a DID](#upgrading-a-did).
     produced under the v1.0 rules, including the implicit services. See
     [Read (Resolve)](#read-resolve) and [Common DID URL Path
     Services](#common-did-url-path-services).
-11. **Parallel `did:web` DIDs.** The implicit services are no longer added
+12. **Parallel `did:web` DIDs.** The implicit services are no longer added
     when publishing a parallel `did:web` [[ref: DIDDoc]]. See [Publishing a
     Parallel `did:web` DID](#publishing-a-parallel-didweb-did).
 
 **Unchanged.** The permitted hash algorithm (SHA-256) and cryptosuite
 (`eddsa-jcs-2022`), the [[ref: entry hash]] calculation and `versionId`
-format, `versionTime` rules, [[ref: witnesses]] and the `did-witness.json`
-file, [[ref: watchers]], [[ref: DID portability]], deactivation with
+format, `versionTime` rules, the [[ref: witness]] threshold and the
+`did-witness.json` file, [[ref: watchers]], [[ref: DID portability]], deactivation with
 `deactivated: true`, and the `versionId`, `versionTime` and `versionNumber`
 resolution options are the same as in v1.0.

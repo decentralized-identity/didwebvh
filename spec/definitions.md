@@ -83,9 +83,13 @@ requiring no registry, ledger, or network interaction to resolve. It is valued
 for its simplicity and self-contained nature, making it well-suited for
 ephemeral, offline, or peer-to-peer use cases. However, `did:key` DIDs are
 inherently static — they cannot be updated or rotated — which limits their use
-in long-lived or high-assurance contexts. `did:key` is commonly used in
-`did:webvh` implementations for keys such as those that sign [[ref: log entries]] and [[ref: witness]] proofs, where its simplicity and cryptographic
-self-sufficiency are advantageous.
+in long-lived or high-assurance contexts. In v1.0 of `did:webvh`, `did:key`
+DID URLs identify the keys that sign [[ref: log entries]] and
+[[ref: witness]] proofs, and `did:key` DIDs identify
+[[ref: witnesses]]. From v2.0, proofs identify their signing key by its
+[[ref: multikey]] and witnesses are identified by the hash of their key.
+`did:key` remains in use only for v1.0 [[ref: log entries]] and for witness
+lists set in them, which can stay active after a DID is upgraded.
 
 [[def: Entry Hash, entryHash, entry hashes]]
 

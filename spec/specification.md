@@ -365,7 +365,7 @@ non-exhaustive; the normative rejection criteria are defined in the DID
 verification algorithm in this specification.
 
 1. **Duplicate witness IDs.** `{"threshold": 1, "witnesses": [{"id":
-   "did:key:X"}, {"id": "did:key:X"}]}` — the same `did:key` appears more than
+   "QmX"}, {"id": "QmX"}]}` — the same witness key hash appears more than
    once in the witnesses list; each witness has to be unique.
 
 2. **Signing key not committed.** Entry N-1 sets `nextKeyHashes: ["H1","H2"]`, and entry N is signed by key K3, whose hash is not `H1` or `H2`. Entry N fails verification, even if K3 signed, or was committed in, an earlier entry.
@@ -892,8 +892,8 @@ The following lists the [[ref: parameters]], their data types, and enumerated va
     - `did:webvh:2.0` -- v2.0 of this specification. Resolvers **MUST** support this value.
       - Permitted hash algorithms: `SHA-256` [[spec:rfc6234]] (multihash code `0x12`) **only**. Any other algorithm **MUST** cause resolution to terminate.
       - Permitted [[ref: Data Integrity]] cryptosuites for **both** log-entry proofs **and** witness proofs: exactly `eddsa-jcs-2022` [[spec:di-eddsa-v1.0]]. Resolvers **MUST** verify the proof's `cryptosuite` property; an absent, mismatched, or non-conformant `cryptosuite` **MUST** cause the entry to be rejected. Verifying only `proofPurpose` is **insufficient**.
-        - [[ref: witness]] [[ref: did:key]] identifiers **MUST** use a key compliant with the `eddsa-jcs-2022` cryptosuite defined in [[spec:di-eddsa-v1.0]].
-    - `did:webvh:1.0` -- [v1.0](../v1.0) of this specification. Resolvers **SHOULD** support this value so that did:webvh [[ref: DIDs]] created under v1.0, including those later upgraded to v2.0, remain resolvable. A [[ref: log entry]] whose active `method` is `did:webvh:1.0` **MUST** be processed as defined in [v1.0](../v1.0). The differences between v1.0 and v2.0 are listed in [Upgrading from v1.0 to v2.0](#upgrading-from-v10-to-v20).
+        - Keys that sign log-entry proofs and [[ref: witness]] proofs **MUST** be keys compliant with the `eddsa-jcs-2022` cryptosuite defined in [[spec:di-eddsa-v1.0]], identified in each proof's `verificationMethod` by their [[ref: multikey]], as defined in [Proof Verification Methods](#proof-verification-methods).
+    - `did:webvh:1.0` -- v1.0 of this specification [[spec:didwebvh-v1.0]]. Resolvers **SHOULD** support this value so that did:webvh [[ref: DIDs]] created under v1.0, including those later upgraded to v2.0, remain resolvable. A [[ref: log entry]] whose active `method` is `did:webvh:1.0` **MUST** be processed as defined in [[spec:didwebvh-v1.0]]. The differences between v1.0 and v2.0 are listed in [Upgrading from v1.0 to v2.0](#upgrading-from-v10-to-v20).
     - Values for versions of this specification prior to v1.0 are not supported.
 - `scid`: The [[ref: SCID]] value for the DID.
   - **MUST** appear in the first [[ref: log entry]].
@@ -957,7 +957,7 @@ Keys](#authorized-keys)).
 The process below applies to a first entry processed under v2.0. A first
 entry processed under v1.0 (whose `method` is `did:webvh:1.0`), including the
 first entry of a DID later upgraded to v2.0, **MUST** have its [[ref: SCID]]
-generated and verified as defined in [v1.0](../v1.0), where the `versionId`
+generated and verified as defined in [[spec:didwebvh-v1.0]], where the `versionId`
 input is the literal `"{SCID}"` and the signing keys are listed in
 `updateKeys`.
 
@@ -1016,10 +1016,10 @@ placeholders for a first entry signed by a single key, so the `versionId` is
 that key's [[ref: multikey]].
 
 ```json
-{"versionId": "z6MkgzBDcBFV3sk4ypPE5YXMZHmS213A3HpYY2LmcVKV15jr", "versionTime": "2025-04-01T17:39:50Z", "parameters": {"witness": {"threshold": 2, "witnesses": [{"id": "did:key:z6Mkkc51mg2vpQzKWAbWQZupeGYhowaBjYkmvcKMTqteqHB4"}, {"id": "did:key:z6MkuDdJdKLCgwZuQuEi9xG6LVgJJ9Tebr74CXPYPSumqgJs"}, {"id": "did:key:z6MkoSWmQyp4fTk4ZQy4KUsss9dFX51XfEUzKKKj1J1JUsrF"}]}, "nextKeyHashes": ["QmZreDcjvWEpyRFznQeExWNCsvMLk5i59AcRJJuQC8UodJ"], "method": "did:webvh:2.0", "scid": "{SCID}"}, "state": {"@context": ["https://www.w3.org/ns/did/v1"], "id": "did:webvh:{SCID}:domain.example"}}
+{"versionId": "z6MkgzBDcBFV3sk4ypPE5YXMZHmS213A3HpYY2LmcVKV15jr", "versionTime": "2025-04-01T17:39:50Z", "parameters": {"witness": {"threshold": 2, "witnesses": [{"id": "QmYQ7ZUxT4NLUoPBxJG7w69Wpgs9F9EvoRzL5AF9QmW335"}, {"id": "QmbekaR1pxea3rrUvG6pdnjhwASyG12r2TZvKEN7VUEoFW"}, {"id": "QmRsdfzEGYaUc4xCEo3qhVzXfdE7CHUNxg72cHJAV2qZA8"}]}, "nextKeyHashes": ["QmZreDcjvWEpyRFznQeExWNCsvMLk5i59AcRJJuQC8UodJ"], "method": "did:webvh:2.0", "scid": "{SCID}"}, "state": {"@context": ["https://www.w3.org/ns/did/v1"], "id": "did:webvh:{SCID}:domain.example"}}
 ```
 
-Resulting [[ref: SCID]]: `QmTri4U9qbMMphQfBkxbgwfA795yTygxiTwxysaKmFf8Vr`
+Resulting [[ref: SCID]]: `QmRW3Y3uSvxvudJTZSoEKUqyobpofqjU97J7KCgCAsaqwq`
 
 If the entry were also signed by a second key, such as
 `z6MkiVXoF8CySUKnJNLkNMHuxyEy4mQAEUiz4bK5Ae7zguNK`, the `versionId` would be
@@ -1094,10 +1094,10 @@ produce an [[ref: entry hash]]. As this is a first entry in a [[ref: DID Log]], 
 [Generate SCID](#generate-scid).
 
 ```json
-{"versionId": "QmTri4U9qbMMphQfBkxbgwfA795yTygxiTwxysaKmFf8Vr", "versionTime": "2025-04-01T17:39:50Z", "parameters": {"witness": {"threshold": 2, "witnesses": [{"id": "did:key:z6Mkkc51mg2vpQzKWAbWQZupeGYhowaBjYkmvcKMTqteqHB4"}, {"id": "did:key:z6MkuDdJdKLCgwZuQuEi9xG6LVgJJ9Tebr74CXPYPSumqgJs"}, {"id": "did:key:z6MkoSWmQyp4fTk4ZQy4KUsss9dFX51XfEUzKKKj1J1JUsrF"}]}, "nextKeyHashes": ["QmZreDcjvWEpyRFznQeExWNCsvMLk5i59AcRJJuQC8UodJ"], "method": "did:webvh:2.0", "scid": "QmTri4U9qbMMphQfBkxbgwfA795yTygxiTwxysaKmFf8Vr"}, "state": {"@context": ["https://www.w3.org/ns/did/v1"], "id": "did:webvh:QmTri4U9qbMMphQfBkxbgwfA795yTygxiTwxysaKmFf8Vr:domain.example"}}
+{"versionId": "QmRW3Y3uSvxvudJTZSoEKUqyobpofqjU97J7KCgCAsaqwq", "versionTime": "2025-04-01T17:39:50Z", "parameters": {"witness": {"threshold": 2, "witnesses": [{"id": "QmYQ7ZUxT4NLUoPBxJG7w69Wpgs9F9EvoRzL5AF9QmW335"}, {"id": "QmbekaR1pxea3rrUvG6pdnjhwASyG12r2TZvKEN7VUEoFW"}, {"id": "QmRsdfzEGYaUc4xCEo3qhVzXfdE7CHUNxg72cHJAV2qZA8"}]}, "nextKeyHashes": ["QmZreDcjvWEpyRFznQeExWNCsvMLk5i59AcRJJuQC8UodJ"], "method": "did:webvh:2.0", "scid": "QmRW3Y3uSvxvudJTZSoEKUqyobpofqjU97J7KCgCAsaqwq"}, "state": {"@context": ["https://www.w3.org/ns/did/v1"], "id": "did:webvh:QmRW3Y3uSvxvudJTZSoEKUqyobpofqjU97J7KCgCAsaqwq:domain.example"}}
 ```
 
-Resulting [[ref: entryHash]]: `QmSnFw7d2LvBuAxfdwvskiYWqJSAz8sJfTKy9As7XeR1iU`
+Resulting [[ref: entryHash]]: `QmUAv1WqboUBfSgjJPFdznZPfv4wbNJrhCBqWFyuYxVqdA`
 
 ##### Verify The Entry Hash
 
@@ -1140,11 +1140,9 @@ Each entry in the [[ref: DID Log]] **MUST** include a [[ref: Data Integrity]] `p
    `did:webvh` specification being used by the [[ref: DID Controller]] based on the active
    `method` [[ref: parameters]] property.
 3. `proofPurpose` is `assertionMethod`,
-4. `verificationMethod` is a [[ref: did:key]] DID URL of the form
-   `did:key:<multikey>#<multikey>`, following the [[ref: did:key]] rules in
-   [Witness DIDs and Reputation](#witness-dids-and-reputation). The signing
-   key is the [[ref: multikey]] in the body of the DID, and it **MUST** be an
-   **authorized key** for the entry, as defined below.
+4. `verificationMethod` is the [[ref: multikey]] of the signing key, as
+   defined in [Proof Verification Methods](#proof-verification-methods), and
+   the key **MUST** be an **authorized key** for the entry, as defined below.
 
 The first entry **MUST** have one proof from each of the keys bound into the
 [[ref: SCID]] (see [Generate SCID](#generate-scid)), and no other proof, and
@@ -1213,6 +1211,55 @@ entry signed by several keys, such as for hybrid signatures, depends on all
 of them. Later entries need no such binding: the keys that sign each one
 are fixed by the hashes committed in the entry before it, which are covered
 by the chain of [[ref: entry hashes]].
+:::
+
+#### Proof Verification Methods
+
+Each [[ref: Data Integrity]] proof defined by this specification — the proofs
+on [[ref: log entries]] and [[ref: witness]] proofs — identifies the key that
+signed it by placing the key's [[ref: multikey]] in the proof's
+`verificationMethod`. For example:
+
+```json
+"verificationMethod": "z6MkgzBDcBFV3sk4ypPE5YXMZHmS213A3HpYY2LmcVKV15jr"
+```
+
+For such a proof:
+
+1. The `verificationMethod` value **MUST** be the [[ref: multikey]] of the
+   signing key, with no prefix, fragment, or other characters.
+2. The key **MUST** be of a type compatible with a cryptosuite permitted by
+   the version of this specification in effect for the [[ref: log entry]]
+   the proof applies to, as listed in the
+   [parameters](#didwebvh-did-method-parameters).
+3. A resolver **MUST** take the public key used to verify the proof from the
+   `verificationMethod` value by decoding the [[ref: multikey]], and **MUST**
+   use that key as the public key of the verification method when running
+   the cryptosuite's proof verification algorithm. A resolver **MUST NOT**
+   dereference the value, resolve a DID, or obtain the key from any other
+   source.
+4. A proof whose `verificationMethod` is not a valid [[ref: multikey]] of a
+   permitted key type **MUST** be rejected.
+
+The key in `verificationMethod` is then checked against the
+[[ref: parameters]] of the DID: for a [[ref: log entry]] proof, as defined in
+[Authorized Keys](#authorized-keys), and for a [[ref: witness]] proof, as
+defined in [The `witness` Parameter](#the-witness-parameter).
+
+Proofs on [[ref: log entries]] processed under v1.0, and the
+[[ref: witness]] proofs on those entries, use the v1.0 form of
+`verificationMethod` instead, a `did:key` DID URL, as defined in
+[[spec:didwebvh-v1.0]]. See [Upgrading from v1.0 to
+v2.0](#upgrading-from-v10-to-v20).
+
+::: note
+**Why a bare multikey.** A `did:key` DID URL, such as
+`did:key:<multikey>#<multikey>`, includes the key twice. Post-quantum public
+keys are large — an ML-DSA-44 public key is 1,312 bytes, or about 1,800
+[[ref: base58btc]] characters — so repeating the key, in every proof, adds
+significant size to the [[ref: DID Log]] and the witness proofs file. The
+key needs no reference: whether it may sign is decided by comparing it, or
+its hash, with the [[ref: parameters]] of the DID, not by looking it up.
 :::
 
 #### DID Portability
@@ -1321,7 +1368,7 @@ which the [[ref: DID Log]] is published.
 
 ##### Witness Lists
 
-The list of DIDs that witness DID updates is defined in the `witness`
+The list of witnesses for DID updates is defined in the `witness`
 parameter, as described in the [Parameters](#didwebvh-did-method-parameters)
 section of this specification. After the first `witness` parameter has been set
 to other than `{}` (empty object) in a [[ref: DID log entry]], and while there
@@ -1331,15 +1378,28 @@ valid proofs associated with each [[ref: DID log entry]] before the [[ref: DID l
 Once the `witness` attribute set to `{}` becomes active, updates to the DID are
 not [[ref: witnessed]].
 
-##### Witness DIDs and Reputation
+##### Witness Identification and Reputation
 
-Since `did:webvh` witness DIDs must be `did:key` DIDs, there is not an
-explicitly published identifier for each witness. If there is a need in an ecosystem
-to identify who the witnesses are, a mechanism should be defined by the
-governance of the ecosystem, such as the entry of the DID in a trust registry.
-Such mechanisms are outside the scope of this specification.
+A `did:webvh` witness is identified in the `witness` [[ref: parameter]] by
+the hash of its public key, calculated as for `nextKeyHashes`, and not by a
+DID. There is no published identifier that says who each witness is. If there
+is a need in an ecosystem to identify who the witnesses are, a mechanism
+should be defined by the governance of the ecosystem, such as listing the
+witnesses' keys or key hashes in a trust registry. Such mechanisms are
+outside the scope of this specification.
 
-When a [[ref: did:key]] DID is used in any `did:webvh` context — as a witness `id`, as a `verificationMethod` controller, or as an `assertionMethod` reference in a [[ref: Data Integrity]] proof — the [[ref: did:key]] specification **MUST** be followed. Notably, the multibase value in the method-specific identifier (the **body** of the DID) **MUST** equal the multibase value in any fragment identifier (if present) that references the lone verification method within the DID. For `did:key:z6MkABC...#z6MkABC...`, body and fragment **MUST** be byte-for-byte equal. Verifiers **MUST** reject any reference where they differ, because the body authoritatively defines the public key while the fragment is the Verification Method id; permitting divergence would let an attacker claim a proof was made by `did:key:A` while actually signing with `did:key:B`.
+Because each witness `id` is the hash of the witness's public key, and not
+the key itself, the key is not revealed until the first proof by that
+witness, whose `verificationMethod` is the key's [[ref: multikey]], is
+published in the witness proofs file.
+
+A `witness` [[ref: parameter]] set in a [[ref: log entry]] processed under
+v1.0 identifies each witness by a `did:key` DID instead. Such a list remains
+active after a DID is upgraded to v2.0, until it is replaced, as defined in
+[Upgrading from v1.0 to v2.0](#upgrading-from-v10-to-v20). When a `did:key`
+DID is used as a witness `id`, the [[ref: did:key]] specification **MUST**
+be followed, and its public key is the [[ref: multikey]] that is the
+method-specific identifier (the **body**) of the DID.
 
 ##### The `witness` Parameter
 
@@ -1352,7 +1412,7 @@ has the following data structure:
   "threshold": n,
   "witnesses" : [
       {
-         "id": "<did:key DID of witness>"
+         "id": "<hash of the witness multikey>"
       }
    ]
 }
@@ -1363,11 +1423,35 @@ where:
 
 - `threshold`: a positive integer (JSON number, no fractional part, value ≥ 1) that **MUST** be attained or surpassed by the count of **distinct** verified [[ref: witness]] approvals for a [[ref: DID log entry]] to be considered approved. The `threshold` **MUST** be between 1 and the number of **distinct** `witnesses[].id` values, inclusive. A `witness` parameter where `threshold` is missing, non-integer, < 1, or > count(distinct ids) **MUST** be rejected; resolvers **MUST NOT** silently coerce a malformed `witness` to "no witnesses" — they **MUST** terminate resolution with an error.
 - `witnesses`: the array of [[ref: witnesses]] that **MUST** be non-empty, with each entry including the field:
-  - `id`: (required) the DID of the witness. The DID **MUST** be a `did:key` DID and **MUST** be unique within the array (compared byte-for-byte after Unicode NFC normalisation). Each `id` contributes at most one approval to threshold counting, regardless of how many proofs are attributed to it.
-  - The `did:key` used as a witness `id` **MUST** decode to a public key compatible with one of the cryptosuites listed in the
-   [parameters](#didwebvh-did-method-parameters) defined by the version of the
-   `did:webvh` specification being used by the [[ref: DID Controller]] based on the active
-   `method` [[ref: parameters]] property. A witness `id` whose body decodes to a key of any other type **MUST** be rejected at parameter-validation time — not at signature-verification time — so an invalid witness configuration cannot ever take effect.
+  - `id`: (required) the hash of the witness's public key, calculated from
+    the key's [[ref: multikey]] as defined in step 3 of [Next Key Hash
+    Generation and Verification](#next-key-hash-generation-and-verification),
+    using a hash algorithm permitted by the version of this specification in
+    effect for the [[ref: log entry]]. Each `id` **MUST** be unique within the
+    array (compared byte-for-byte). Each `id` contributes at most one approval
+    to threshold counting, regardless of how many proofs are attributed to it.
+  - A `witness` [[ref: parameter]] whose `id` values are not all such hashes
+    **MUST** be rejected. As the `id` is a hash, the type of a witness's key
+    is checked when the witness's proofs are verified, as defined in [Proof
+    Verification Methods](#proof-verification-methods), and a proof signed by
+    a key of a type not permitted is not counted.
+  - In a `witness` [[ref: parameter]] set in a [[ref: log entry]] processed
+    under v1.0, each `id` is a `did:key` DID instead, as defined in
+    [[spec:didwebvh-v1.0]]. See [Witness Identification and
+    Reputation](#witness-identification-and-reputation).
+
+A [[ref: witness]] proof is attributed to the entry in the active
+`witnesses` array that its signing key matches. The signing key is the
+[[ref: multikey]] in the proof's `verificationMethod` (see [Proof
+Verification Methods](#proof-verification-methods)), and it matches an
+entry when:
+
+- the entry's `id` is a hash, and the hash of the signing key, calculated
+  with the hash algorithm identified in the `id`'s [[ref: multihash]], is
+  equal to the `id`; or
+- the entry's `id` is a `did:key` DID (in a list set under v1.0), and the
+  signing key is byte-for-byte equal to the [[ref: multikey]] in the body of
+  that DID.
 
 ##### Witness Threshold Algorithm
 
@@ -1376,7 +1460,7 @@ of a new version of the DID. To determine if the [[ref: threshold]] has been
 met, participants **MUST**:
 
 1. Verify each [[ref: Data Integrity]] proof in `did-witness.json` for the relevant `versionId` independently.
-2. Attribute each verified proof to a witness `id` from the **active** `witnesses` list. Proofs that cannot be attributed (the proof's key does not belong to any listed witness) **MUST** be discarded.
+2. Attribute each verified proof to a witness `id` from the **active** `witnesses` list, as defined in [The `witness` Parameter](#the-witness-parameter). Proofs that cannot be attributed (the proof's key does not match any listed witness) **MUST** be discarded.
 3. Form the set of **distinct** attributed `id` values. The threshold check applies to the size of this set, not to the raw proof count.
 4. If `|set| ≥ threshold`, the update is "[[ref: witnessed]]"; otherwise resolution **MUST** terminate with an error.
 
@@ -1418,10 +1502,11 @@ Where:
    `did:webvh` specification being used by the [[ref: DID Controller]] based on the active
    `method` [[ref: parameters]] property, and the `proofPurpose` set to `assertionMethod`.
 
-Because a witness `id` is a `did:key` DID, the verification key is fully determined by decoding the `did:key` body — no DID resolution is required and no `verificationMethod` lookup is permitted. Resolvers verifying a witness proof **MUST**:
-
-1. Parse the proof's `verificationMethod` as `did:key:<multibase>#<multibase>` and recover the public key by decoding the body multibase per the [[ref: did:key]] specification.
-2. Verify the signature using **only** that key. Resolvers **MUST NOT** dereference the witness DID for a key, **MUST NOT** consult any other key store, and **MUST NOT** accept a proof whose body multibase decodes to a key structurally invalid for the cryptosuites mandated by the active `method`.
+The `verificationMethod` of each witness proof is the [[ref: multikey]] of
+the witness's key, and the proof is verified using only that key, as
+defined in [Proof Verification Methods](#proof-verification-methods). The
+proof is then attributed to a witness as defined in [The `witness`
+Parameter](#the-witness-parameter).
 
 A valid proof from a [[ref: witness]] carries the implication that **ALL** prior
 [[ref: DID Log entries]] are also approved by that witness. To maintain a
@@ -1461,7 +1546,8 @@ The following process is used to witness a DID version update:
   - The meaning of "approve" for any given implementation is outside the scope of this specification.
 - If the verification is successful and approval granted, the [[ref: witness]]
   creates and sends to the [[ref: DID Controller]] a [[ref: Data Integrity]]
-  proof signed using the [[ref: witness]]'s `did:key` DID.
+  proof signed with the [[ref: witness]]'s key, with the key's
+  [[ref: multikey]] as the `verificationMethod`.
   - The specification leaves to implementers how [[ref: witness]] proofs are
     conveyed to the [[ref: DID Controller]].
 - The [[ref: DID Controller]] **MUST** add the proof to the record for
@@ -1485,7 +1571,7 @@ A `did:webvh` resolver **MUST** verify that all [[ref: DID Log entries]] that ha
 
 For each witness proof, the resolver **MUST** extract `verificationMethod` and confirm that:
 
-1. It is a valid, [[ref: did:key]] specification-compliant DID URL of the form `did:key:<multibase>#<multibase>` where body and fragment multibases are byte-equal (see [`did:key` body/fragment check](#witness-dids-and-reputation)).
+1. It is a [[ref: multikey]] of a permitted key type, as defined in [Proof Verification Methods](#proof-verification-methods), and the key matches a witness in the active `witnesses` list, as defined in [The `witness` Parameter](#the-witness-parameter). For a proof on a [[ref: log entry]] processed under v1.0, the `verificationMethod` is instead checked as defined in [[spec:didwebvh-v1.0]].
 2. No previously verified proof was found in the witnesses array for the same `versionId` and `id` (one count per witness per entry).
 
 A proof failing either requirement **MUST** be discarded from threshold counting.
@@ -1603,7 +1689,7 @@ resolvers do not add services to the resolved [[ref: DIDDoc]] (see [Read
 [[ref: DIDDoc]] includes a `PathHandler`-typed service that matches it.
 
 ::: note DIDs using v1.0
-Under [v1.0](../v1.0) of this specification, resolvers add implicit `#files`
+Under v1.0 of this specification [[spec:didwebvh-v1.0]], resolvers add implicit `#files`
 and `#whois` services to the resolved [[ref: DIDDoc]]. Those services are
 still added when resolving a [[ref: DIDDoc]] version whose active `method` is
 that of v1.0. See [Upgrading from v1.0 to v2.0](#upgrading-from-v10-to-v20).

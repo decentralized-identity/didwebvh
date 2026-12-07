@@ -203,9 +203,12 @@ Some exposure remains:
   that authorize updates. Verification methods in the [[ref: DIDDoc]] are public, so a
   [[ref: DID Controller]] **SHOULD NOT** also use a key that authorizes updates
   as a verification method in the [[ref: DIDDoc]].
-- **Witness keys.** [[ref: Witness]] `did:key` public keys are published and
-  are not committed to in advance, so an attacker able to calculate their private keys
-  could forge witness proofs. Witnesses alone do not allow an attacker to
+- **Witness keys.** The `witness` [[ref: parameter]] lists only the hashes
+  of [[ref: witness]] public keys, but each witness's public key is published
+  with its first witness proof and is reused for its later proofs, so an
+  attacker able to calculate the private key from a published public key
+  could forge that witness's proofs. Witness lists set under v1.0 publish
+  the keys themselves, as `did:key` DIDs. Witnesses alone do not allow an attacker to
   extend the genuine log, because each entry also has to be signed by an
   authorized key, but they do not stop the alternative entries described
   above.
@@ -237,7 +240,7 @@ verification algorithm in this specification.
 
 **Keys & proofs:** every proof has `type: DataIntegrityProof`, the `cryptosuite`
 and `proofPurpose` required by the active `method`, and a
-`did:key:<multikey>#<multikey>` `verificationMethod`; no `updateKeys` in any
+`verificationMethod` that is the signing key's [[ref: multikey]]; no `updateKeys` in any
 v2.0 entry; the first entry's proof keys, sorted and space-separated as the
 `versionId`, reproduce the [[ref: SCID]], with no duplicate or extra proofs;
 `nextKeyHashes` explicit
@@ -247,7 +250,7 @@ an earlier entry
 (or, for an upgrading entry, as defined in [Upgrading from v1.0 to
 v2.0](#upgrading-from-v10-to-v20)).
 
-**Witnesses:** `threshold` is positive integer ≤ count of distinct `witnesses[].id`; all `witnesses[].id` distinct; threshold met by counting verified proofs from distinct witness identifiers, not total proof count; each accepted proof's `versionId` corresponds to an entry in the `did.jsonl` being verified; proofs verified with key from the `did:key` body; `did:key` DID URL in proofs references the same key material in body and fragment (multibase values byte-equal).
+**Witnesses:** `threshold` is positive integer ≤ count of distinct `witnesses[].id`; all `witnesses[].id` distinct; threshold met by counting verified proofs from distinct witness identifiers, not total proof count; each accepted proof's `versionId` corresponds to an entry in the `did.jsonl` being verified; every `witnesses[].id` in a list set under v2.0 is a key hash; proofs verified using only the [[ref: multikey]] in `verificationMethod`; a proof counts for a witness only if the hash of that key equals the witness's `id` (or, for a list set under v1.0, the key equals the body of the `did:key` `id`).
 
 **Failure modes:** unknown parameter values, malformed `witness`, hash algorithm mismatch, and cryptosuite mismatch all **MUST** fail resolution — never silently coerced.
 

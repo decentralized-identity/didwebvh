@@ -79,9 +79,11 @@
                                 "type": "object",
                                 "properties": {
                                     "id": {
-                                        "type": "string"
+                                        "type": "string",
+                                        "pattern": "^[1-9A-HJ-NP-Za-km-z]+$"
                                     }
-                                }
+                                },
+                                "required": ["id"]
                             },
                             "minItems": 1,
                             "uniqueItems": true
@@ -286,7 +288,7 @@
                 },
                 "verificationMethod": {
                     "type": "string",
-                    "pattern": "^did:key:z[1-9A-HJ-NP-Za-km-z]+#z[1-9A-HJ-NP-Za-km-z]+$"
+                    "pattern": "^z[1-9A-HJ-NP-Za-km-z]+$"
                 },
                 "created": {
                     "type": "string",
