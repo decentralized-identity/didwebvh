@@ -280,7 +280,7 @@
                     "const": "DataIntegrityProof"
                 },
                 "cryptosuite": {
-                    "const": "eddsa-jcs-2022"
+                    "enum": ["eddsa-jcs-2022", "mldsa65-jcs-2024"]
                 },
                 "proofPurpose": {
                     "const": "assertionMethod"
@@ -289,8 +289,7 @@
                     "type": "string"
                 },
                 "verificationMethod": {
-                    "type": "string",
-                    "pattern": "^did:key:z6Mk[1-9A-HJ-NP-Za-km-z]+#z6Mk[1-9A-HJ-NP-Za-km-z]+$"
+                    "type": "string"
                 },
                 "created": {
                     "type": "string",
@@ -307,6 +306,24 @@
                 "proofPurpose",
                 "proofValue",
                 "verificationMethod"
+            ],
+            "oneOf": [
+                {
+                    "properties": {
+                        "cryptosuite": { "const": "eddsa-jcs-2022" },
+                        "verificationMethod": {
+                            "pattern": "^did:key:z6Mk[1-9A-HJ-NP-Za-km-z]+#z6Mk[1-9A-HJ-NP-Za-km-z]+$"
+                        }
+                    }
+                },
+                {
+                    "properties": {
+                        "cryptosuite": { "const": "mldsa65-jcs-2024" },
+                        "verificationMethod": {
+                            "pattern": "^did:key:ukS[A-Za-z0-9_-]{2604}#vm$"
+                        }
+                    }
+                }
             ]
         }
     }
