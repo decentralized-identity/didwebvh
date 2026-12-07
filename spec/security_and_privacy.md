@@ -163,7 +163,10 @@ and refer to [did:web Security and Privacy Considerations](https://w3c-ccg.githu
 A sufficiently capable quantum computer is expected to be able to calculate
 the private key of an elliptic curve key pair, such as an Ed25519 key used with
 the `eddsa-jcs-2022` cryptosuite, from its public key. An attacker able to do
-so could use any public key it sees to sign an update to the DID.
+so could use any public key it sees to sign an update to the DID. An
+[[ref: ML-DSA]]-65 key, used with the `mldsa65-jcs-2024` cryptosuite, is
+designed to resist such attacks. The exposure described in this section
+applies to Ed25519 keys.
 
 `did:webvh` requires each entry to commit, by hash, to the keys that can
 sign the next entry, and allows each key to sign only one entry. This
@@ -214,14 +217,45 @@ Some exposure remains:
   above.
 - **DIDs not yet upgraded.** A v1.0 DID that does not use `nextKeyHashes` has its
   update keys published in `updateKeys` and can use them repeatedly, so it does
-  not have this protection until it is upgraded to v2.0.
+  not have this protection until it is upgraded to v2.0. v1.0 also permits
+  only Ed25519 keys, so a DID has to be upgraded to v2.0 to use
+  ML-DSA-65 keys.
 
-The defence against an attacker able to calculate private keys is to move to
-a post-quantum cryptosuite, by upgrading the `method` version to one that
-permits it (see [Cryptographic Agility](#cryptographic-agility) and
-[Upgrading a DID](#upgrading-a-did)), before such an attack is possible. For
-more guidance on mitigating post-quantum attacks, implementers are advised to
-consult the [corresponding Implementation Guide
+The defence against an attacker able to calculate private keys is to stop
+relying on Ed25519 keys before such an attack is possible. v2.0 permits the
+post-quantum `mldsa65-jcs-2024` cryptosuite, so a DID using v2.0 needs no
+`method` upgrade to do so (see [Cryptographic
+Agility](#cryptographic-agility)):
+
+- **Keys that sign entries.** The [[ref: DID Controller]] signs an entry
+  with an ML-DSA-65 key, alone or together with an Ed25519 key, committed in
+  the previous entry's `nextKeyHashes`. From then on, every entry has to
+  have a post-quantum proof (see [Authorized Keys](#authorized-keys)),
+  signed by an ML-DSA-65 key committed in the entry before it, so an
+  attacker able to calculate Ed25519 private keys cannot sign an
+  alternative to any later entry, whether those entries are signed with
+  ML-DSA-65 keys alone or with both key types. Without that rule, an
+  attacker could replace an entry signed with both key types with one
+  signed by its Ed25519 key alone, because the previous entry does not fix how many proofs, or which
+  of the committed keys, an entry has.
+- **Entries that remain exposed.** The entries up to and including the
+  first entry with a post-quantum proof remain exposed to the alternative entries
+  described above, because each reveals the Ed25519 key that signed it. No
+  rule can protect them: an attacker that cannot replace one of them can
+  replace an earlier one instead. The exception is the DID's first entry,
+  which cannot be replaced because its content and signing keys are bound
+  into the [[ref: SCID]]. A DID whose first entry has an ML-DSA-65 proof
+  therefore has no exposed entries, and a [[ref: DID Controller]] creating
+  a DID that is to be protected from such attacks includes one.
+- **Witness keys.** [[ref: Witnesses]] use ML-DSA-65 keys, and the
+  [[ref: DID Controller]] sets a `witness` [[ref: parameter]] that lists the
+  hashes of those keys.
+- **Keys in the DIDDoc.** The [[ref: DID Controller]] uses post-quantum
+  verification methods in the [[ref: DIDDoc]]. Which key types the
+  [[ref: DIDDoc]] can contain is not limited by this specification.
+
+For more guidance on mitigating post-quantum attacks, implementers are
+advised to consult the [corresponding Implementation Guide
 section](https://didwebvh.info/latest/implementers-guide/prerotation-keys/#post-quantum-attacks).
 
 ### Resolver Validation Checklist (informative)
@@ -238,15 +272,18 @@ verification algorithm in this specification.
 
 **SCID & identity:** first entry's `parameters.scid` is the genesis self-hash; every entry's `state.id` parses as a `did:webvh` DID; every entry's `state.id` [[ref: SCID]] equals first entry's `parameters.scid` and [[ref: SCID]] in the DID; requested DID matches at least one entry's `state.id`; `portable: true` only in first entry; [[ref: SCID]] never changes.
 
-**Keys & proofs:** every proof has `type: DataIntegrityProof`, the `cryptosuite`
-and `proofPurpose` required by the active `method`, and a
-`verificationMethod` that is the signing key's [[ref: multikey]]; no `updateKeys` in any
+**Keys & proofs:** every proof has `type: DataIntegrityProof`, a `cryptosuite`
+permitted by the active `method` that matches the signing key's type
+(`eddsa-jcs-2022` for Ed25519, `mldsa65-jcs-2024` for ML-DSA-65), the
+`proofPurpose` required by the active `method`, and a
+`verificationMethod` that is the signing key's [[ref: multikey]] in the
+encoding defined for its key type; no `updateKeys` in any
 v2.0 entry; the first entry's proof keys, sorted and space-separated as the
 `versionId`, reproduce the [[ref: SCID]], with no duplicate or extra proofs;
 `nextKeyHashes` explicit
 in every entry; every proof on a later entry signed by a distinct key that
 hashes to a value in the previous entry's `nextKeyHashes` and has not signed
-an earlier entry
+an earlier entry; once an entry has a post-quantum (`mldsa65-jcs-2024`) proof, every later entry has one
 (or, for an upgrading entry, as defined in [Upgrading from v1.0 to
 v2.0](#upgrading-from-v10-to-v20)).
 

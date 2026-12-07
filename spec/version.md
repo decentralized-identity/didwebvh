@@ -30,8 +30,8 @@ The following lists the substantive changes in each version of the specification
     each of them. `nextKeyHashes`
     is required in every entry: every proof on a later entry is signed by a
     key whose hash is in the previous entry's `nextKeyHashes`, and a key can
-    sign only one entry. An entry can have more than one proof, such as for
-    hybrid signatures. A hash can be listed in several entries.
+    sign only one entry. An entry can have more than one proof, each signed
+    by a different key. A hash can be listed in several entries.
     Setting `nextKeyHashes` to `[]` now stops further
     updates, where in v1.0 it turned off the commitment to next keys.
     [Upgrading from v1.0 to v2.0](#upgrading-from-v10-to-v20) defines which
@@ -47,6 +47,15 @@ The following lists the substantive changes in each version of the specification
     an upgrade until it is replaced. See [Proof Verification
     Methods](#proof-verification-methods) and [The `witness`
     Parameter](#the-witness-parameter).
+  - Adds the post-quantum `mldsa65-jcs-2024` [[ref: Data Integrity]]
+    cryptosuite [[spec:di-quantum-resistant]], for [[ref: ML-DSA]]-65 keys,
+    alongside `eddsa-jcs-2022` for Ed25519 keys, for both log entry proofs
+    and witness proofs. Resolvers support both, and a
+    [[ref: DID Controller]] can use either key type, or both. Once an entry
+    has a post-quantum proof, every later entry must have one. See the
+    [parameters](#didwebvh-did-method-parameters), [Proof Verification
+    Methods](#proof-verification-methods) and [Post Quantum
+    Attacks](#post-quantum-attacks).
 
 - Version 1.0
   - Adds clarifications about the handling of default values for unspecified parameters when introduced, and defines that `null` should **NOT** be used for parameters, to ensure that the parameter data types are always retained.
