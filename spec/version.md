@@ -44,6 +44,9 @@ The following lists the substantive changes in each version of the specification
     `versionTime` within each heartbeat period. Otherwise the DID is deactivated as of the
     deadline that was missed, and resolvers **MUST NOT** serve cached results past
     it. See [Heartbeat](#heartbeat).
+  - Makes `state` optional in every [[ref: log entry]] after the first, other
+    than an entry that upgrades a DID from v1.0. When `state` is left out, the currently active [[ref: DIDDoc]] remains in effect. See [The DID Log
+    File](#the-did-log-file) and [Read (Resolve)](#read-resolve).
 
 - Version 1.0
   - Adds clarifications about the handling of default values for unspecified parameters when introduced, and defines that `null` should **NOT** be used for parameters, to ensure that the parameter data types are always retained.

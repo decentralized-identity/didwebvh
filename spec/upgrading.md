@@ -141,7 +141,13 @@ described in item 2.
    does not define them, so that `<did>/path/to/file` and `<did>/whois` DID
    URLs are dereferenced to locations relative to the [[ref: DID Log]]. In
    v2.0, resolvers add no services: the resolved [[ref: DIDDoc]] contains
-   exactly the services in the `state` of the [[ref: log entry]].
+   exactly the services in the [[ref: DIDDoc]] of the [[ref: log entry]].
+   - The upgrading entry **MUST** include `state`, even if the
+     [[ref: DIDDoc]] is otherwise unchanged. In v2.0, a later entry can
+     leave out `state` to keep the currently active [[ref: DIDDoc]], but the
+     resolved [[ref: DIDDoc]] changes at the upgrade because the implicit
+     services are no longer added, so the upgrading entry states the
+     [[ref: DIDDoc]] explicitly.
    - After the upgrade, `<did>/whois` and other DID URL paths resolve only
      if the [[ref: DIDDoc]] includes explicit services for them. A
      [[ref: DID Controller]] that relies on those paths needs to add the
@@ -311,6 +317,15 @@ described in [Upgrading a DID](#upgrading-a-did).
     [[ref: DIDDoc]]. Cached results are not served after the heartbeat
     deadline, whatever the `ttl`. Resolution metadata includes `heartbeat`
     when it is set. See [Heartbeat](#heartbeat).
+13. **`state` optional after the first entry.** A v2.0 entry other than the
+    first, or an entry that upgrades a DID from v1.0, can leave out `state`.
+    The currently active [[ref: DIDDoc]] then remains in effect, and
+    resolving that entry's `versionId`, `versionNumber` or `versionTime`
+    returns it, with the entry's own `versionId` and `versionTime` in the
+    metadata. A `state` of `{}` or `null` is invalid. The [[ref: entry hash]]
+    and proofs are calculated across the entry as published, without adding the currently active [[ref: DIDDoc]]. The `updated` metadata is the time of the last
+    entry, whether or not it changed the [[ref: DIDDoc]]. See [The DID Log
+    File](#the-did-log-file) and [Read (Resolve)](#read-resolve).
 
 **Unchanged.** The permitted hash algorithm (SHA-256) and cryptosuite
 (`eddsa-jcs-2022`), the [[ref: entry hash]] calculation and `versionId`

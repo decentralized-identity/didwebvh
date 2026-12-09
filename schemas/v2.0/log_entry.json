@@ -15,6 +15,7 @@
             "$ref": "#/schemas/didParameters"
         },
         "state": {
+            "$comment": "Required in the first log entry and in an entry that upgrades a DID from v1.0; optional in other entries, where its absence means the currently active DIDDoc remains in effect.",
             "$ref": "#/schemas/didDocument"
         },
         "proof": {
@@ -35,8 +36,7 @@
     "required": [
         "versionId",
         "versionTime",
-        "parameters",
-        "state"
+        "parameters"
     ],
     "schemas": {
         "didParameters": {

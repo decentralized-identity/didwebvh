@@ -342,7 +342,12 @@ Each entry is a JSON object consisting of the following properties.
    DID Method Parameters](#didwebvh-did-method-parameters) section of this
    specification.
 5. The JSON object `state` contains the [[ref: DIDDoc]] for this version of the
-   DID.
+   DID. `state` is required in the first [[ref: log entry]] and optional in
+   later entries. When a later entry does not include `state`, the currently active [[ref: DIDDoc]] remains in effect for this version
+   of the DID. An entry that does not change the [[ref: DIDDoc]] can leave out
+   `state`, while still changing [[ref: parameters]]. When `state` is left
+   out, the property **MUST** be absent; a `state` of `{}` or `null` is not a
+   valid [[ref: DIDDoc]] and **MUST** cause the entry to be rejected.
 6. The JSON array `proof` contains one or more [[ref: Data Integrity]] proofs
    created for the entry, each signed by a key authorized to sign the entry,
    as defined in [Authorized Keys](#authorized-keys).
@@ -484,8 +489,9 @@ Creating a `did:webvh` DID is done by carrying out the following steps.
       it later as described in [Upgrading a DID](#upgrading-a-did). In addition, where the [[ref: SCID]] of the DID is referenced in
       the parameters, the placeholder literal string `{SCID}` **MUST** be used
       in place of the to-be-calculated [[ref: SCID]].
-   4. The value of the `state` property **MUST** be the initial [[ref: DIDDoc]] as
-      defined in the previous step 3 of this process.
+   4. The `state` property **MUST** be included, and its value **MUST** be the
+      initial [[ref: DIDDoc]] as defined in the previous step 3 of this
+      process.
 
 5. **Update the preliminary DID Log Entry to the initial DID Log Entry**
    Use the preliminary [[ref: DID log entry]] to perform the consecutive steps:
@@ -571,7 +577,7 @@ The following steps MUST be executed to resolve the [[ref: DIDDoc]] for a `did:w
 4. The [[ref: DID Log]] file **MUST** be processed as described below, producing
    the [[ref: DIDDoc]] identified in the resolution request.
 5. The resolver **MUST NOT** add any services to the resolved [[ref: DIDDoc]]
-   that are not present in the `state` of the [[ref: log entry]]. This is a
+   that are not present in the [[ref: DIDDoc]] of the [[ref: log entry]]. This is a
    change from v1.0, under which resolvers add implicit `#files` and `#whois`
    services. A [[ref: log entry]] whose active `method` is that of v1.0 is
    processed under the v1.0 rules, as described in [Upgrading from v1.0 to
@@ -594,7 +600,8 @@ As noted in the [DID Log File](#the-did-log-file) section, [[ref: log entries]] 
    1. `versionId`
    2. `versionTime`
    3. `parameters`
-   4. `state` -- the version's [[ref: DIDDoc]].
+   4. `state` -- the version's [[ref: DIDDoc]], required in the first entry and
+      optional in later entries.
    5. `proof` -- a [[ref: Data Integrity]] proof for the [[ref: log entry]].
 
 Initialize a counter `didIdMatchCount` to `0` before processing any entries.
@@ -647,13 +654,20 @@ For each entry:
    verifies that the keys that signed the entry's proofs are the keys bound
    into the [[ref: SCID]].
 6. Get the value of the [[ref: log entry]] property `state`, which is the [[ref: DIDDoc]] for the version.
+   If the entry has no `state` property, the currently active [[ref: DIDDoc]]
+   remains the [[ref: DIDDoc]] for the version, and the checks below are not
+   repeated for it. The first [[ref: log entry]], and an entry that upgrades a
+   DID from v1.0, **MUST** include `state`; otherwise, resolution **MUST**
+   terminate. A `state` that is present but is not a JSON object with a
+   top-level `id`, such as `{}` or `null`, **MUST** cause resolution to
+   terminate.
       1. Parse the top-level `id` of `state` as a `did:webvh` DID per the [Method-Specific Identifier](#method-specific-identifier) ABNF; if parsing fails, resolution **MUST** terminate.
       2. The SCID segment of `state.id` **MUST** be byte-for-byte identical to the `scid` value in the DID and the first entry's `parameters.scid`. This check **MUST** apply to **every** entry's `state.id`, not just the first. A mismatch **MUST** terminate resolution.
-      3. If the DID being resolved matches exactly the value of `state.id` in the current [[ref: DIDDoc]] entry, increment `didIdMatchCount` by `1`.
+      3. If the DID being resolved matches exactly the value of `state.id` in the current [[ref: log entry]], increment `didIdMatchCount` by `1`.
 7. Verify the key that signed the entry. The entry **MUST** include a `parameters.nextKeyHashes` property, and **MUST NOT** include `parameters.updateKeys`; otherwise, resolution **MUST** terminate. For every entry after the first, other than an entry that upgrades a DID from v1.0, each key that signed one of the entry's proofs (step 2) **MUST** be authorized as defined in [Authorized Keys](#authorized-keys): its hash, computed per [Next Key Hash Generation and Verification](#next-key-hash-generation-and-verification), **MUST** appear in the previous entry's `nextKeyHashes`, and the key **MUST NOT** be a [[ref: used key]]. Any key that does not meet both conditions **MUST** cause resolution to terminate. Each key that signed one of the proofs of an entry that upgrades a DID from v1.0 **MUST** be authorized as defined in [Upgrading from v1.0 to v2.0](#upgrading-from-v10-to-v20), and **MUST NOT** be a [[ref: used key]]; otherwise, resolution **MUST** terminate.
 8. As each [[ref: log entry]] is processed and verified, collect the following information
    about each version:
-      1. The [[ref: DIDDoc]].
+      1. The [[ref: DIDDoc]], from the entry's `state` or, if the entry has no `state`, the currently active [[ref: DIDDoc]].
       2. The `versionId` of the [[ref: DIDDoc]].
       3. The UTC `versionTime` of the [[ref: DIDDoc]].
       4. The hashes of the keys authorized to sign the next
@@ -702,9 +716,12 @@ Once every [[ref: log entry]] has been processed as above, the resolver **MUST**
         to the literal `-`, as defined in the [creating the
         DID](#create-register) section of this specification, if such an entry
         exists.
-   3. If the DID missed a heartbeat, return results as defined in
+   3. Every [[ref: log entry]] is a version of the DID, including one with no
+      `state`. Resolving such a version returns the [[ref: DIDDoc]] that was currently active at that entry, with the `versionId` and `versionTime`
+      of the requested entry in the DID Document Metadata.
+   4. If the DID missed a heartbeat, return results as defined in
       [Heartbeat](#heartbeat).
-   4. If the DID or DID version being resolved is invalid, return an appropriate error code.
+   5. If the DID or DID version being resolved is invalid, return an appropriate error code.
 
 While resolver caching policies are an implementation matter and largely outside the scope of this specification, resolvers **SHOULD NOT** cache a DID that fails verification. This ensures that the DID’s [[ref: DID Controller]] has the opportunity to recover a DID that may have been erroneously or maliciously invalidated. Resolvers **MUST NOT** serve a cached result for a DID with a `heartbeat` after its heartbeat deadline, as defined in [Heartbeat](#heartbeat).
 
@@ -735,7 +752,7 @@ where the items in the Metadata JSON object are:
 - `versionId` — The `versionId` from the [[ref: Log Entry]] of the resolved DIDDoc version.
 - `versionTime` — The `versionTime` from the [[ref: Log Entry]] of the resolved DIDDoc version, in [[spec:ISO8601]] timestamp format.
 - `created` — The [[spec:ISO8601]] timestamp of the DID's first [[ref: log entry]], indicating when (according to the [[ref: DID Controller]]) the DID was created.
-- `updated` — The [[spec:ISO8601]] timestamp of the DID's last valid [[ref: log entry]].
+- `updated` — The [[spec:ISO8601]] timestamp of the DID's last valid [[ref: log entry]], whether or not that entry changed the [[ref: DIDDoc]].
 - `scid` — The [[ref: SCID]] of the resolved DID.
 - `portable` — A boolean value indicating whether the resolved DID has [[ref: portability]] active and so may be moved in the future, as defined in the [portability](#did-portability) section of this specification.
 - `deactivated` — A boolean indicating whether the DID has been deactivated. When `true`, the DID is no longer active.
@@ -803,7 +820,11 @@ verifiable [[ref: DID Log Entry]] follows a similar process to the
       previous [[ref: log entry]], and **MUST** be the time the DID will be
       retrieved by a [[ref: witness]] or resolver, or before.
    3. The [[ref: parameters]] passed in as a JSON object.
-   4. Set the `state` JSON object to be the new version of the [[ref: DIDDoc]].
+   4. If the [[ref: DIDDoc]] has changed, set the `state` JSON object to be the
+      new version of the [[ref: DIDDoc]]. If the [[ref: DIDDoc]] has not
+      changed, `state` **MAY** be left out, and the currently active [[ref: DIDDoc]] remains in effect. An entry that upgrades a DID from v1.0
+      **MUST** include `state`, as described in [Upgrading from v1.0 to
+      v2.0](#upgrading-from-v10-to-v20).
 4. Calculate the new `versionId` of the new [[ref: DID Log Entry]], including
    incrementing the version number integer and using the process described in
    the [Entry Hash Generation and Verification](#entry-hash-generation-and-verification)
@@ -857,7 +878,7 @@ section of this specification.
 
 Deactivating a DID allows a [[ref: DID Controller]] to signal that the DID is no longer being maintained or updated. There is an explicit approach to deactivation that aligns with the [[spec: DID-CORE]] specification, and other approaches that a `did:webvh` [[ref: DID Controller]] can use if the [[spec: DID-CORE]] approach does not achieve their desired outcome. This section covers the various methods for signaling that a DID is retired.
 
-To deactivate a `did:webvh` DID per the [[spec:DID-CORE]] specification, the [[ref: DID Controller]] **MUST** add to the [[ref: DID log entry]] [[ref: parameters]] the property name and value `"deactivated": true`. Once done, a resolver **MUST NOT** return the [[ref: DIDDoc]] and **MUST** include `"deactivated": true` in the DID Resolution Metadata. Because no entry can follow the deactivating entry, there is no need to also remove the authorized keys when deactivating.
+To deactivate a `did:webvh` DID per the [[spec:DID-CORE]] specification, the [[ref: DID Controller]] **MUST** add to the [[ref: DID log entry]] [[ref: parameters]] the property name and value `"deactivated": true`. The deactivating entry can leave out `state`. Once done, a resolver **MUST NOT** return the [[ref: DIDDoc]] and **MUST** include `"deactivated": true` in the DID Resolution Metadata. Because no entry can follow the deactivating entry, there is no need to also remove the authorized keys when deactivating.
 
 A concern with using the [[spec: DID-CORE]] approach to deactivation is the resolver requirement that the [[ref: DIDDoc]] not be returned for a deactivated DID. A [[ref: DID Controller]] might want the final [[ref: DIDDoc]] to continue to be resolved, while also signaling that the DID is no longer being updated. In the future, a DID Resolution query parameter (`returnDeactivatedDidDocument=true`) has been proposed to be added to the [[spec: DID-RESOLUTION]] specification to allow a client to request the [[ref: DIDDoc]] of a deactivated DID. However, even if that parameter is adopted, it places the burden on the resolver client to decide whether and how to use it. An alternative that a `did:webvh` [[ref: DID Controller]] could use is to signal that a DID is no longer being updated by setting the `nextKeyHashes` array to empty (`[]`), as discussed above, and not setting the `deactivated` [[ref: parameter]] to `true`. The result is that the final [[ref: DIDDoc]] continues to be returned by default, and no further entry can be signed: a resolver treats any entry after it as invalid, as defined in [Authorized Keys](#authorized-keys), just as it does any entry after a deactivating entry.
 
@@ -996,7 +1017,7 @@ optional. Once set, it cannot be changed or turned off.
 
 A [[ref: DID Controller]] that sets a `heartbeat` **MUST** publish a valid
 new [[ref: log entry]] with a `versionTime` before each heartbeat deadline. An entry that changes
-nothing except the required `nextKeyHashes` is enough. An entry with a `versionTime` at the
+nothing except the required `nextKeyHashes`, and leaves out `state`, is enough. An entry with a `versionTime` at the
 deadline is late. No allowance is made
 for clock differences, because the deadline and the `versionTime` both come
 from the [[ref: DID Controller]]. If
@@ -1215,6 +1236,11 @@ together in a microledger. For the first [[ref: log entry]], the predecessor
 `versionId` is the SCID (itself a hash), while for all other entries it is the
 `versionId` property from the previous log entry.
 
+The `entryHash`, like the [[ref: Data Integrity]] proofs, is calculated
+across the [[ref: log entry]] as published. If the entry has no `state`
+property, the hash input has no `state` property: the currently active [[ref: DIDDoc]] **MUST NOT** be added to the entry before the
+hash is generated or verified, or before its proofs are verified.
+
 ##### Generate Entry Hash
 
 To generate the required hash for a `did:webvh` [[ref: log entry]], the [[ref: DID Controller]]
@@ -1370,7 +1396,8 @@ DIDDoc to one that resolves to a different HTTPS URL if the following conditions
 - The [[ref: DID Log]] of the renamed DID **MUST** contain all of the [[ref: log entries]]
   from the creation of the DID.
 - The [[ref: log entry]] in which the DID is renamed **MUST** be a valid DID entry
-  building on the prior [[ref: DID log entries]], per this specification.
+  building on the prior [[ref: DID log entries]], per this specification. Since
+  the rename changes `state.id`, the entry includes `state`.
 - The [[ref: parameter]] `portable` **MUST** be set to `true` in the **first** [[ref: log entry]]. An entry that introduces `portable: true` after the first entry **MUST** be rejected.
 - The [[ref: SCID]] **MUST** be the same in the original and renamed DID. Specifically, the SCID segment of `state.id` in **every** [[ref: log entry]] (including the renamed entry and all subsequent entries) **MUST** equal the `parameters.scid` from the first entry. Only the host/path portion of `state.id` may change under portability; the SCID segment is immutable for the life of the DID. A "portable rename" entry whose `state.id` carries a different SCID **MUST** be rejected.
 - The [[ref: DIDDoc]] **MUST** contain the prior DID string as an `alsoKnownAs` entry.
