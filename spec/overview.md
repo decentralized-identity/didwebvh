@@ -71,7 +71,9 @@ The following is a `tl;dr` summary of how `did:webvh` works:
         being used, the [[ref: SCID]], the keys that sign the
         first entry, and the hashes of the keys that can sign the next
         entry.
-    4. `state` -- the new version of the [[ref: DIDDoc]].
+    4. `state` -- the new version of the [[ref: DIDDoc]]. It is required in the
+       first entry. A later entry that does not change the [[ref: DIDDoc]] can
+       leave it out, and the currently active [[ref: DIDDoc]] remains in effect.
     5. One or more [[ref: Data Integrity]] (DI) proofs across the entry, each signed by a key the [[ref: DID Controller]] has authorized to sign the entry.
     6. If the [[ref: DID Controller]] enables support for DID [[ref: witnesses]], an
        extra file (`did-witness.json`) in the same web location contains [[ref: Data Integrity]] proofs from witnesses for [[ref: DID Log entries]].
