@@ -3,6 +3,9 @@
 The following lists the substantive changes in each version of the specification.
 
 - Version 2.0 (Editors Draft)
+  - Limits the number of witness proofs for each published log version to the
+    size of the witness list governing that version, rejecting overfull
+    witness files before verifying witness signatures.
   - Adds the `method` [[ref: parameter]] value `did:webvh:2.0`. New DIDs
     **SHOULD** use it, and resolvers **SHOULD** continue to support
     [[ref: DID Logs]] that use v1.0. See [Upgrading a DID](#upgrading-a-did).
