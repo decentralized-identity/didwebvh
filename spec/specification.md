@@ -1270,7 +1270,7 @@ The use of the [[ref: threshold]] versus needing approvals from all [[ref: witne
 of a new version of the DID. To determine if the [[ref: threshold]] has been
 met, participants **MUST**:
 
-1. Verify each [[ref: Data Integrity]] proof in `did-witness.json` for the relevant `versionId` independently.
+1. Apply the proof count limit in [Verifying Witness Proofs During Resolution](#verifying-witness-proofs-during-resolution), then verify the [[ref: Data Integrity]] proofs needed for the relevant `versionId`.
 2. Attribute each verified proof to a witness `id` from the **active** `witnesses` list. Proofs that cannot be attributed (the proof's key does not belong to any listed witness) **MUST** be discarded.
 3. Form the set of **distinct** attributed `id` values. The threshold check applies to the size of this set, not to the raw proof count.
 4. If `|set| ≥ threshold`, the update is "[[ref: witnessed]]"; otherwise resolution **MUST** terminate with an error.
@@ -1312,6 +1312,16 @@ Where:
    [parameters](#didwebvh-did-method-parameters) defined by the version of the
    `did:webvh` specification being used by the [[ref: DID Controller]] based on the active
    `method` [[ref: parameters]] property, and the `proofPurpose` set to `assertionMethod`.
+
+For each `versionId`, the [[ref: DID Controller]] **MUST NOT** publish more
+proofs in `did-witness.json` than the number of witnesses governing that
+[[ref: DID Log entry]], including when its proofs are published before the
+entry. The count is the total number of proofs across all records with that
+`versionId`, not the number of records or the [[ref: threshold]]. The governing
+list is the list active before the entry, including when the entry replaces or
+removes that list. When an entry first enables witnessing while there is no
+active list, the newly introduced list governs that entry. An entry that has
+no governing witness list has a limit of zero proofs.
 
 Because a witness `id` is a `did:key` DID, the verification key is fully determined by decoding the `did:key` body — no DID resolution is required and no `verificationMethod` lookup is permitted. Resolvers verifying a witness proof **MUST**:
 
@@ -1375,8 +1385,15 @@ A `did:webvh` resolver **MUST** verify that all [[ref: DID Log entries]] that ha
 1. Complete all non-witness verifications of the [[ref: DID Log]] **before** processing any witness proof. Witness verification **MUST NOT** substitute for entry-hash or signature verification.
 2. Retrieve the `did-witness.json`.
 3. For each entry in `did-witness.json`, confirm its `versionId` matches a `versionId` present in **this** `did.jsonl` log. Non-matching entries, including those for future entries, **MUST** be discarded and **MUST NOT** be treated as evidence of witnessing for any other entry.
-4. Verify enough proofs to meet the [[ref: threshold]] for all entries requiring witnessing.
-5. For each entry requiring witnessing, confirm a threshold of verified, distinct-witness proofs whose `versionId` matches the current or any later published entry. Otherwise, terminate with an error.
+4. For each matching `versionId`, count all proof occurrences in the `proof` arrays across all records with that `versionId`. Count every occurrence, including duplicates and proofs that would fail verification. If the count exceeds the number of witnesses governing that [[ref: DID Log entry]], as defined in [The Witness Proofs File](#the-witness-proofs-file), the resolver **MUST** terminate resolution with an error. It **MUST** perform this check for all matching versions before verifying any witness signatures; it **MUST NOT** discard excess proofs to bring the count within the limit.
+5. Verify enough proofs to meet the [[ref: threshold]] for all entries requiring witnessing.
+6. For each entry requiring witnessing, confirm a threshold of verified, distinct-witness proofs whose `versionId` matches the current or any later published entry. Otherwise, terminate with an error.
+
+This proof file limit applies when resolving a DID whose current `method` is
+`did:webvh:2.0`, including to proofs for earlier entries made under a previous
+method version. Entries whose `versionId` is not present in the retrieved log
+are ignored before the limit is applied, including proofs published ahead of
+their log entry.
 
 For each witness proof, the resolver **MUST** extract `verificationMethod` and confirm that:
 
@@ -1385,7 +1402,7 @@ For each witness proof, the resolver **MUST** extract `verificationMethod` and c
 
 A proof failing either requirement **MUST** be discarded from threshold counting.
 
-A [[ref: DID Controller]] is expected to prune the `did-witness.json` file to include only the last proof for each witness for a published [[ref: DID log entry]]. However, if a [[ref: DID Controller]] does not prune the file, a resolver **MAY** do the pruning as part of the resolution process, verifying only the minimum number of proofs needed to meet the [[ref: threshold]] for each [[ref: DID log entry]]. While it is expected that a [[ref: DID Controller]] will exclude any proofs that fail verification, a resolver **MAY** ignore any proofs that fail verification and still resolve the DID if there are enough valid proofs to meet the [[ref: threshold]] requirements.
+A [[ref: DID Controller]] is expected to prune the `did-witness.json` file to include only the last proof for each witness for a published [[ref: DID log entry]]. If a [[ref: DID Controller]] does not prune the file, a resolver **MAY** do the pruning as part of the resolution process, after enforcing the proof count limit, verifying only the minimum number of proofs needed to meet the [[ref: threshold]] for each [[ref: DID log entry]]. While it is expected that a [[ref: DID Controller]] will exclude any proofs that fail verification, a resolver **MAY** ignore any proofs that fail verification and still resolve the DID if there are enough valid proofs to meet the [[ref: threshold]] requirements and the proof count limit is met.
 
 If you want to learn more about the practical application of witnesses, see the
 Implementer's Guide section on
