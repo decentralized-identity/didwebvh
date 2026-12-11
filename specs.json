@@ -301,6 +301,128 @@
       ]
     },
     {
+      "title": "The did:webvh DID Method -- did:web + Verifiable History - v1.1 (Editors Draft)",
+      "spec_directory": "./spec-v1.1",
+      "markdown_paths": [
+        "header.md",
+        "abstract.md",
+        "overview.md",
+        "specification.md",
+        "security_and_privacy.md",
+        "definitions.md",
+        "references.md",
+        "version.md"
+      ],
+      "source": {
+        "host": "github",
+        "account": "decentralized-identity",
+        "repo": "didwebvh"
+      },
+      "output_path": "./v1.1",
+      "logo": "https://raw.githubusercontent.com/decentralized-identity/didwebvh/refs/heads/main/didwebvh.jpg",
+      "logo_link": "https://github.com/decentralized-identity/didwebvh",
+      "katex": true,
+      "external_specs": [
+        {
+          "multiformats": {
+            "href": "https://datatracker.ietf.org/doc/draft-multiformats-multibase/08/",
+            "title": "Multiformats",
+            "rawDate": "2024-02-21",
+            "authors": [
+              "Juan Benet",
+              "Manu Sporny"
+            ],
+            "status": "Internet Draft"
+          }
+        },
+        {
+          "di-eddsa-v1.0": {
+            "href": "https://www.w3.org/TR/vc-di-eddsa",
+            "title": "Data Integrity EdDSA Cryptosuites v1.0",
+            "rawDate": "2024-12-08",
+            "authors": [
+              "Dave Longley",
+              "Manu Sporny"
+            ],
+            "status": "W3C Technical Recommendation"
+          }
+        },
+        {
+          "draft-msporny-base58-03": {
+            "href": "https://datatracker.ietf.org/doc/html/draft-msporny-base58-03",
+            "title": "The Base58 Encoding Scheme",
+            "rawDate": "2021-03-31",
+            "authors": [
+              "S. Nakamoto",
+              "Manu Sporny"
+            ],
+            "status": "Internet Draft"
+          }
+        },
+        {
+          "json-schema-core": {
+            "href": "https://json-schema.org/draft/2020-12/json-schema-core",
+            "title": "JSON Schema: A Media Type for Describing JSON Documents",
+            "rawDate": "2022-06-16",
+            "authors": [
+              "A. Wright",
+              "H. Andrews",
+              "B. Hutton",
+              "G. Dennis"
+            ],
+            "status": "Internet Draft"
+          }
+        },
+        {
+          "DID-RESOLUTION": {
+            "href": "https://w3c.github.io/did-resolution/",
+            "title": "Decentralized Identifier Resolution (DID Resolution) v1",
+            "rawDate": "2026-09-02",
+            "authors": [
+              "Stephen Curran",
+              "Joe Andrieu"
+            ],
+            "status": "W3C Editor's Draft"
+          }
+        },
+        {
+          "DID-EXTENSION-RESOLUTION": {
+            "href": "https://w3c.github.io/did-extensions-resolution/",
+            "title": "DID Resolution Extensions Registry",
+            "rawDate": "2024-11-19",
+            "authors": [
+              "The Decentralized Identifier Working Group (W3C)"
+            ],
+            "status": "W3C Technical Report"
+          }
+        },
+        {
+          "LINKED-VP": {
+            "href": "https://identity.foundation/linked-vp/spec/v1.0.0/",
+            "title": "Linked Verifiable Presentation v1.0.0",
+            "rawDate": "2025-07-16",
+            "authors": [
+              "Jan Christoph Ebersbach (identinet)",
+              "Brian Richter (Aviary Tech)",
+              "Markus Sabadello (Danube Tech)"
+            ],
+            "status": "DIF Ratified Specification"
+          }
+        },
+        {
+          "semver": {
+            "href": "https://semver.org",
+            "title": "Semantic Versioning 2.0.0",
+            "rawDate": "2013-06-18",
+            "authors": [
+              "Tom Preston-Werner"
+            ],
+            "status": "Internet Draft"
+          }
+        }
+      ]
+    },
+    {
       "title": "The did:webvh DID Method -- did:web + Verifiable History - v1.0",
       "spec_directory": "./spec-v1.0",
       "markdown_paths": [
