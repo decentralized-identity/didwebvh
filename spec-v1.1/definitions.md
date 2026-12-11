@@ -124,15 +124,28 @@ about the DID subject can be found. The [Decentralized Identity
 Foundation](https://identity.foundation/) hosts the [Linked VP
 Specification](https://identity.foundation/linked-vp/).
 
+[[def: ML-DSA]]
+
+~ The Module-Lattice-Based Digital Signature Algorithm, standardized by NIST
+in [[spec:fips-204]], designed to resist attacks by quantum computers. It has
+three parameter sets, ML-DSA-44, ML-DSA-65 and ML-DSA-87, in increasing order
+of security strength and of key and signature size. `did:webvh` v1.1 permits
+ML-DSA keys, used with the cryptosuites defined in
+[[spec:di-quantum-resistant]], to sign [[ref: log entries]] and
+[[ref: witness]] proofs.
+
 [[def: multibase]]
 
 ~ A specification for encoding binary data as a string using a prefix that
 indicates the encoding.
 
-[[def: multikey]]
+[[def: multikey, multikeys]]
 
 ~ A verification method that encodes key types into a single binary stream that
-is then encoded as a [[ref: multibase]] value.
+is then encoded as a [[ref: multibase]] value. In `did:webvh`, the
+[[ref: multikey]] of an Ed25519 key is [[ref: base58btc]] encoded and begins
+`z6Mk`, and that of an [[ref: ML-DSA]] key is base64url encoded and begins
+`u`, as defined in [Key Types and Encodings](#key-types-and-encodings).
 
 [[def: multihash]]
 
