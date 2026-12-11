@@ -1,7 +1,7 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "DID WebVH 1.1 Log Entry",
-    "description": "A log entry from a log file for webvh 1.1. Entries whose active method is did:webvh:1.0 are validated with the v1.0 schema.",
+    "description": "A log entry from a log file for webvh 1.1. Entries whose active method is did:webvh:1.0, which may include updateKeys, are validated with the v1.0 schema.",
     "type": "object",
     "properties": {
         "versionId": {
@@ -43,7 +43,7 @@
             "type": "object",
             "properties": {
                 "method": {
-                    "enum": ["did:webvh:1.0", "did:webvh:1.1"]
+                    "const": "did:webvh:1.1"
                 },
                 "scid": {
                     "type": "string"
@@ -51,20 +51,11 @@
                 "portable": {
                     "type": "boolean"
                 },
-                "updateKeys": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "minItems": 1,
-                    "uniqueItems": true
-                },
                 "nextKeyHashes": {
                     "type": "array",
                     "items": {
                         "type": "string"
                     },
-                    "minItems": 1,
                     "uniqueItems": true
                 },
                 "watchers": {
@@ -103,6 +94,9 @@
                 "ttl": {
                     "type": "integer"
                 }
+            },
+            "not": {
+                "required": ["updateKeys"]
             }
         },
         "verificationMethod": {
