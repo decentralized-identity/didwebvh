@@ -15,6 +15,7 @@
             "$ref": "#/schemas/didParameters"
         },
         "state": {
+            "$comment": "Required in the first log entry and in an entry that upgrades a DID from v1.0; optional in other entries, where its absence means the currently active DIDDoc remains in effect.",
             "$ref": "#/schemas/didDocument"
         },
         "proof": {
@@ -35,8 +36,7 @@
     "required": [
         "versionId",
         "versionTime",
-        "parameters",
-        "state"
+        "parameters"
     ],
     "schemas": {
         "didParameters": {
@@ -51,20 +51,11 @@
                 "portable": {
                     "type": "boolean"
                 },
-                "updateKeys": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "minItems": 1,
-                    "uniqueItems": true
-                },
                 "nextKeyHashes": {
                     "type": "array",
                     "items": {
                         "type": "string"
                     },
-                    "minItems": 1,
                     "uniqueItems": true
                 },
                 "watchers": {
@@ -102,7 +93,19 @@
                 },
                 "ttl": {
                     "type": "integer"
+                },
+                "heartbeat": {
+                    "type": "string",
+                    "pattern": "^P(?:[0-9]+W|(?:[0-9]+D|[0-9]+M(?:[0-9]+D)?|[0-9]+Y(?:[0-9]+M(?:[0-9]+D)?)?)(?:T(?:[0-9]+H(?:[0-9]+M(?:[0-9]+S)?)?|[0-9]+M(?:[0-9]+S)?|[0-9]+S))?|T(?:[0-9]+H(?:[0-9]+M(?:[0-9]+S)?)?|[0-9]+M(?:[0-9]+S)?|[0-9]+S))$"
                 }
+            },
+            "required": [
+                "nextKeyHashes"
+            ],
+            "not": {
+                "required": [
+                    "updateKeys"
+                ]
             }
         },
         "verificationMethod": {
@@ -286,7 +289,8 @@
                     "type": "string"
                 },
                 "verificationMethod": {
-                    "type": "string"
+                    "type": "string",
+                    "pattern": "^did:key:z[1-9A-HJ-NP-Za-km-z]+#z[1-9A-HJ-NP-Za-km-z]+$"
                 },
                 "created": {
                     "type": "string",
