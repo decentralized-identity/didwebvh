@@ -9,6 +9,9 @@ The following lists the substantive changes in each version of the specification
   - Adds the [Upgrading a DID](#upgrading-a-did) section, defining the
     general process for upgrading a DID to a later version of this
     specification and the specific changes for upgrading from v1.0 to v2.0.
+    [Changes from v1.0 to v2.0 for
+    Implementers](#changes-from-v10-to-v20-for-implementers) summarizes what
+    a v1.0 implementation needs to change to support v2.0.
   - Removes the implicit `#files` and `#whois` services. Resolvers no longer
     add services to the resolved [[ref: DIDDoc]], and DID URL paths are
     dereferenced only through `PathHandler`-typed services in the
@@ -20,6 +23,27 @@ The following lists the substantive changes in each version of the specification
     [DID-to-HTTPS Transformation](#the-did-to-https-transformation), and defines
     the [case sensitivity and normalization](#case-sensitivity-and-normalization)
     of the method-specific identifier as required by DID Core Section 8.1.
+  - Changes key authorization. `updateKeys` is no longer used. The keys
+    that sign the first entry are instead bound into the [[ref: SCID]]: the
+    `versionId` input to the [[ref: SCID]] is their [[ref: multikeys]],
+    sorted and separated by spaces, and the first entry has one proof from
+    each of them. Log entry proofs identify their key with a
+    `did:key:<multikey>#<multikey>` `verificationMethod`. `nextKeyHashes`
+    is required in every entry: every proof on a later entry is signed by a
+    key whose hash is in the previous entry's `nextKeyHashes`, and a key can
+    sign only one entry. An entry can have more than one proof, such as for
+    hybrid signatures. A hash can be listed in several entries.
+    Setting `nextKeyHashes` to `[]` now stops further
+    updates, where in v1.0 it turned off the commitment to next keys.
+    [Upgrading from v1.0 to v2.0](#upgrading-from-v10-to-v20) defines which
+    keys sign the entry that upgrades a DID, with and without
+    `nextKeyHashes` in use under v1.0.
+  - Adds the optional `heartbeat` [[ref: parameter]], an [[spec:ISO8601]]
+    [duration](https://www.rfc-editor.org/rfc/rfc3339#appendix-A). Once set, it cannot be changed or turned off, and the
+    [[ref: DID Controller]] has to publish a valid new [[ref: log entry]] with a
+    `versionTime` within each heartbeat period. Otherwise the DID is deactivated as of the
+    deadline that was missed, and resolvers **MUST NOT** serve cached results past
+    it. See [Heartbeat](#heartbeat).
 
 - Version 1.0
   - Adds clarifications about the handling of default values for unspecified parameters when introduced, and defines that `null` should **NOT** be used for parameters, to ensure that the parameter data types are always retained.
