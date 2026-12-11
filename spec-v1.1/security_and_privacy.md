@@ -212,7 +212,10 @@ v1.1](#upgrading-from-v10-to-v11)):
   their [[ref: did:key]] DIDs. Witnesses alone do not allow an attacker to
   extend the genuine log, because each entry also has to be signed by an
   authorized key, but witnesses using Ed25519 keys do not stop the
-  alternative entries described above.
+  alternative entries described above. If the `witness` list includes both
+  Ed25519 and ML-DSA witnesses, this protection holds only if the
+  `threshold` cannot be met by the Ed25519 witnesses alone, since an
+  attacker able to calculate their private keys can provide their proofs.
 - **Keys in the DIDDoc.** The [[ref: DID Controller]] uses post-quantum
   verification methods in the [[ref: DIDDoc]]. Which key types the
   [[ref: DIDDoc]] can contain is not limited by this specification.
