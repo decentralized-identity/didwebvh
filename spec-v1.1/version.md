@@ -22,6 +22,20 @@ The following lists the substantive changes in each version of the specification
     post-quantum cryptosuite, every later entry has to have one. See
     [Post-Quantum Proofs](#post-quantum-proofs) and [Post Quantum
     Attacks](#post-quantum-attacks).
+  - Removes the `updateKeys` [[ref: parameter]]. Keys that update the DID
+    are authorized only by their hashes in `nextKeyHashes`, which is
+    required in the first entry and carries forward when omitted, so a key
+    can sign several entries while its hash remains in effect. Once a key has
+    signed an entry, its hash cannot be committed again. Setting
+    `nextKeyHashes` to `[]` now stops further updates, where in v1.0 it
+    turned off what v1.0 called key pre-rotation. Committing to keys by hash
+    keeps the [[ref: DID Log]] compact with large post-quantum keys. See
+    [Authorized Keys](#authorized-keys) and [Next Key Hash Generation and
+    Verification](#next-key-hash-generation-and-verification).
+  - Binds the keys that sign the first entry into the [[ref: SCID]], by
+    using them in place of the `"{SCID}"` placeholder as the `versionId`
+    input. See [SCID Generation and
+    Verification](#scid-generation-and-verification).
 
 - Version 1.0
   - Adds clarifications about the handling of default values for unspecified parameters when introduced, and defines that `null` should **NOT** be used for parameters, to ensure that the parameter data types are always retained.

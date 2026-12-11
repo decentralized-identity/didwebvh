@@ -49,22 +49,7 @@ updated towards a future major version of the specification.
 ~ [Test Suite](https://github.com/decentralized-identity/didwebvh-test-suite)
 
 **Implementations:**
-~ [TypeScript]
-~ [Python]
-~ [Rust]
-~ [Java]
-~ [Java EECC]
-~ [Dart]
-~ [did:webvh Server]
-~ [did:webvh ACA-Py Plugin]
 
-[TypeScript]: https://github.com/decentralized-identity/trustdidweb-ts
-[Python]: https://github.com/decentralized-identity/trustdidweb-py
-[Rust]: https://github.com/decentralized-identity/didwebvh-rs
-[Java]: https://github.com/decentralized-identity/didwebvh-java
-[Java EECC]: https://github.com/european-epc-competence-center/didwebvh
-[Dart]: https://github.com/decentralized-identity/didwebvh-dart
-[did:webvh Server]: https://github.com/decentralized-identity/didwebvh-server-py
-[did:webvh ACA-Py Plugin]: https://github.com/openwallet-foundation/acapy-plugins/tree/main/webvh
+To Be Added
 
 ------------------------------------
