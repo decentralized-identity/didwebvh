@@ -51,20 +51,11 @@
                 "portable": {
                     "type": "boolean"
                 },
-                "updateKeys": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "minItems": 1,
-                    "uniqueItems": true
-                },
                 "nextKeyHashes": {
                     "type": "array",
                     "items": {
                         "type": "string"
                     },
-                    "minItems": 1,
                     "uniqueItems": true
                 },
                 "watchers": {
@@ -88,9 +79,11 @@
                                 "type": "object",
                                 "properties": {
                                     "id": {
-                                        "type": "string"
+                                        "type": "string",
+                                        "pattern": "^[1-9A-HJ-NP-Za-km-z]+$"
                                     }
-                                }
+                                },
+                                "required": ["id"]
                             },
                             "minItems": 1,
                             "uniqueItems": true
@@ -103,6 +96,14 @@
                 "ttl": {
                     "type": "integer"
                 }
+            },
+            "required": [
+                "nextKeyHashes"
+            ],
+            "not": {
+                "required": [
+                    "updateKeys"
+                ]
             }
         },
         "verificationMethod": {
@@ -286,7 +287,8 @@
                     "type": "string"
                 },
                 "verificationMethod": {
-                    "type": "string"
+                    "type": "string",
+                    "pattern": "^z[1-9A-HJ-NP-Za-km-z]+$"
                 },
                 "created": {
                     "type": "string",

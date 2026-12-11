@@ -9,6 +9,9 @@ The following lists the substantive changes in each version of the specification
   - Adds the [Upgrading a DID](#upgrading-a-did) section, defining the
     general process for upgrading a DID to a later version of this
     specification and the specific changes for upgrading from v1.0 to v2.0.
+    [Changes from v1.0 to v2.0 for
+    Implementers](#changes-from-v10-to-v20-for-implementers) summarizes what
+    a v1.0 implementation needs to change to support v2.0.
   - Removes the implicit `#files` and `#whois` services. Resolvers no longer
     add services to the resolved [[ref: DIDDoc]], and DID URL paths are
     dereferenced only through `PathHandler`-typed services in the
@@ -20,6 +23,30 @@ The following lists the substantive changes in each version of the specification
     [DID-to-HTTPS Transformation](#the-did-to-https-transformation), and defines
     the [case sensitivity and normalization](#case-sensitivity-and-normalization)
     of the method-specific identifier as required by DID Core Section 8.1.
+  - Changes key authorization. `updateKeys` is no longer used. The keys
+    that sign the first entry are instead bound into the [[ref: SCID]]: the
+    `versionId` input to the [[ref: SCID]] is their [[ref: multikeys]],
+    sorted and separated by spaces, and the first entry has one proof from
+    each of them. `nextKeyHashes`
+    is required in every entry: every proof on a later entry is signed by a
+    key whose hash is in the previous entry's `nextKeyHashes`, and a key can
+    sign only one entry. An entry can have more than one proof, such as for
+    hybrid signatures. A hash can be listed in several entries.
+    Setting `nextKeyHashes` to `[]` now stops further
+    updates, where in v1.0 it turned off the commitment to next keys.
+    [Upgrading from v1.0 to v2.0](#upgrading-from-v10-to-v20) defines which
+    keys sign the entry that upgrades a DID, with and without
+    `nextKeyHashes` in use under v1.0.
+  - Changes how proofs identify their signing key and how witnesses are
+    identified. The `verificationMethod` of log entry proofs and
+    [[ref: witness]] proofs is the signing key's [[ref: multikey]], not a
+    `did:key:<multikey>#<multikey>` DID URL, which repeats the key — a
+    significant cost for large post-quantum keys. Each witness `id` is the
+    hash of the witness's public key, calculated as for `nextKeyHashes`,
+    not a `did:key` DID. A witness list set under v1.0 stays in effect after
+    an upgrade until it is replaced. See [Proof Verification
+    Methods](#proof-verification-methods) and [The `witness`
+    Parameter](#the-witness-parameter).
 
 - Version 1.0
   - Adds clarifications about the handling of default values for unspecified parameters when introduced, and defines that `null` should **NOT** be used for parameters, to ensure that the parameter data types are always retained.
