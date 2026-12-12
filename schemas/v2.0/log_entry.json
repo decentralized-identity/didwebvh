@@ -51,20 +51,11 @@
                 "portable": {
                     "type": "boolean"
                 },
-                "updateKeys": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "minItems": 1,
-                    "uniqueItems": true
-                },
                 "nextKeyHashes": {
                     "type": "array",
                     "items": {
                         "type": "string"
                     },
-                    "minItems": 1,
                     "uniqueItems": true
                 },
                 "watchers": {
@@ -88,9 +79,11 @@
                                 "type": "object",
                                 "properties": {
                                     "id": {
-                                        "type": "string"
+                                        "type": "string",
+                                        "pattern": "^[1-9A-HJ-NP-Za-km-z]+$"
                                     }
-                                }
+                                },
+                                "required": ["id"]
                             },
                             "minItems": 1,
                             "uniqueItems": true
@@ -103,6 +96,14 @@
                 "ttl": {
                     "type": "integer"
                 }
+            },
+            "required": [
+                "nextKeyHashes"
+            ],
+            "not": {
+                "required": [
+                    "updateKeys"
+                ]
             }
         },
         "verificationMethod": {
@@ -277,7 +278,7 @@
                     "const": "DataIntegrityProof"
                 },
                 "cryptosuite": {
-                    "const": "eddsa-jcs-2022"
+                    "enum": ["eddsa-jcs-2022", "mldsa65-jcs-2024"]
                 },
                 "proofPurpose": {
                     "const": "assertionMethod"
@@ -303,6 +304,24 @@
                 "verificationMethod",
                 "proofPurpose",
                 "proofValue"
+            ],
+            "oneOf": [
+                {
+                    "properties": {
+                        "cryptosuite": { "const": "eddsa-jcs-2022" },
+                        "verificationMethod": {
+                            "pattern": "^z6Mk[1-9A-HJ-NP-Za-km-z]+$"
+                        }
+                    }
+                },
+                {
+                    "properties": {
+                        "cryptosuite": { "const": "mldsa65-jcs-2024" },
+                        "verificationMethod": {
+                            "pattern": "^ukS[A-Za-z0-9_-]{2604}$"
+                        }
+                    }
+                }
             ]
         }
     }

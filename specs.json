@@ -85,6 +85,47 @@
           }
         },
         {
+          "di-quantum-resistant": {
+            "href": "https://w3c.github.io/vc-di-quantum-resistant/",
+            "title": "Quantum-Resistant Cryptosuites v1.0",
+            "rawDate": "2026-12-07",
+            "authors": [
+              "Greg Bernstein",
+              "Manu Sporny"
+            ],
+            "status": "W3C Editor's Draft"
+          }
+        },
+        {
+          "fips-204": {
+            "href": "https://doi.org/10.6028/NIST.FIPS.204",
+            "title": "Module-Lattice-Based Digital Signature Standard (FIPS 204)",
+            "rawDate": "2024-08-13",
+            "authors": [
+              "National Institute of Standards and Technology"
+            ],
+            "status": "Federal Information Processing Standard"
+          }
+        },
+        {
+          "didwebvh-v1.0": {
+            "href": "https://identity.foundation/didwebvh/v1.0/",
+            "title": "The did:webvh DID Method v1.0",
+            "rawDate": "2025-05-01",
+            "authors": [
+              "Stephen Curran",
+              "John Jordan",
+              "Andrew Whitehead",
+              "Brian Richter",
+              "Michel Sahli",
+              "Martina Kolpondinos",
+              "Dmitri Zagidulin",
+              "Alexander Shenshin"
+            ],
+            "status": "DIF Specification"
+          }
+        },
+        {
           "draft-msporny-base58-03": {
             "href": "https://datatracker.ietf.org/doc/html/draft-msporny-base58-03",
             "title": "The Base58 Encoding Scheme",

@@ -56,8 +56,7 @@ Residual risks include:
 - Compromise of the web hosting infrastructure serving the DID resources.
   - While this can impact access to the DID Log and associated files, it does not compromise the integrity of the log entries themselves, nor the verifiability of the DID.
 - Compromise of controller private keys.
-  - A `did:webvh` [[ref: DID Controller]] can mitigate this risk through the use of [pre-rotation keys](#pre-rotation-key-hash-generation-and-verification).
-  - In doing so, [[ref: DID Controllers]] **SHOULD** avoid reusing revealed pre‑rotation keys. While not invalid per this specification, re‑use of a pre‑rotation key after disclosure reduces compromise containment. Mitigation: follow the one‑time‑use best practice and securely destroy revealed private keys (see [Pre‑rotation Key Hash Generation and Verification](#pre-rotation-key-hash-generation-and-verification)). Resolvers are **NOT REQUIRED** to enforce this, but **MAY** warn.
+  - [Committed next keys](#next-key-hash-generation-and-verification) limit this risk: a compromised key that has already signed an entry cannot sign another, and a key committed in `nextKeyHashes` but not yet used is not revealed.
   - Additional good security practices **SHOULD** also be followed, such as using hardware security modules (HSMs) or secure enclaves for key storage, enforcing strong access controls, maintaining secure backups of critical keys, and performing regular key rotations.
 - Weaknesses in underlying cryptographic algorithms after deployment.
 - Misconfiguration of cache control or TTL values.
@@ -66,13 +65,13 @@ Residual risks include:
 
 ### Integrity Protection and Update Authentication
 
-All DID operations (create, update, deactivate) are integrity-protected by the cryptographic verification of DID Log entries. Update authentication is provided by verifying the [[ref: DID Controller]]'s proof(s) against the valid `updateKeys` in the DID [[ref: Parameters]].
+All DID operations (create, update, deactivate) are integrity-protected by the cryptographic verification of [[ref: DID Log entries]]. Update authentication is provided by verifying the [[ref: DID Controller]]'s proof(s) against the keys authorized for the entry: the keys bound into the [[ref: SCID]] for the first entry, or a key committed in the previous entry's `nextKeyHashes` that has not signed an earlier entry (see [Authorized Keys](#authorized-keys)).
 
 Because a `did:webvh` DID document and its associated log entries are self-certifying, they can be verified and trusted regardless of how they are retrieved — whether directly from the host, via a cache, through a CDN, from a [DID Watcher](#did-watchers), or via a trusted resolver service. The verification process ensures authenticity and integrity independent of the transport channel.
 
 ### Authentication Characteristics
 
-The authentication of DID updates is based on possession of the private keys associated with the update and pre-rotation keys. The security of the DID therefore depends on the strength of these keys, their secure storage, and the cryptographic algorithms used.
+The authentication of DID updates is based on possession of the private keys associated with the keys that sign the first entry, which are bound into the [[ref: SCID]], and the keys committed in `nextKeyHashes`. The security of the DID therefore depends on the strength of these keys, their secure storage, and the cryptographic algorithms used.
 
 ### Unique Assignment of DIDs
 
@@ -161,8 +160,103 @@ and refer to [did:web Security and Privacy Considerations](https://w3c-ccg.githu
 
 ### Post Quantum Attacks
 
-The `did:webvh` [[ref: Key Pre-Rotation]] approach provides enough flexibility for "post-quantum safety".
-For guidance on post-quantum attacks mitigation, implementers **SHOULD** refer to the [corresponding Implementation Guide section](https://didwebvh.info/latest/implementers-guide/prerotation-keys/#post-quantum-attacks).
+A sufficiently capable quantum computer is expected to be able to calculate
+the private key of an elliptic curve key pair, such as an Ed25519 key used with
+the `eddsa-jcs-2022` cryptosuite, from its public key. An attacker able to do
+so could use any public key it sees to sign an update to the DID. An
+[[ref: ML-DSA]]-65 key, used with the `mldsa65-jcs-2024` cryptosuite, is
+designed to resist such attacks. The exposure described in this section
+applies to Ed25519 keys.
+
+`did:webvh` requires each entry to commit, by hash, to the keys that can
+sign the next entry, and allows each key to sign only one entry. This
+technique, known as [[ref: key pre-rotation]], limits this threat for the
+keys that authorize updates:
+
+- A key that can sign the next [[ref: log entry]] is published only as a hash,
+  in the previous entry's `nextKeyHashes`. Calculating a public key from
+  its hash is not expected to become feasible with a quantum computer, so the
+  attack cannot start until the key is revealed.
+- A key is revealed only when it signs an entry, and it then becomes a
+  [[ref: used key]] that cannot sign a later entry in the log. Calculating its
+  private key therefore does not let the attacker extend the
+  genuine [[ref: DID Log]].
+
+Some exposure remains:
+
+- **Alternative entries signed with revealed keys.** Each published entry
+  reveals the key that signed it. An attacker that calculates that private key
+  can sign a *different* entry in the same position, starting an alternative
+  log that replaces the genuine entry and every entry after it. In the
+  alternative log the key has not been used, so the entry verifies, and
+  committing to the next keys does not prevent this. The same applies to an entry
+  that has been shared, such as with [[ref: witnesses]], but not yet
+  published. For resolvers to use the alternative log, the attacker would
+  also have to:
+  - obtain write access to the web location of the [[ref: DID Log]] and
+    replace the published log, and
+  - if [[ref: witnesses]] are active, provide the threshold of witness proofs
+    for the alternative entries, which an attacker able to calculate private
+    keys can do by calculating the witnesses' private keys as well (see
+    below).
+
+  A replaced log can be detected by [[ref: watchers]] and others holding a
+  copy of the earlier log, whose entries diverge from it.
+- **Keys in the DIDDoc.** Committing to the next keys protects only the keys
+  that authorize updates. Verification methods in the [[ref: DIDDoc]] are public, so a
+  [[ref: DID Controller]] **SHOULD NOT** also use a key that authorizes updates
+  as a verification method in the [[ref: DIDDoc]].
+- **Witness keys.** The `witness` [[ref: parameter]] lists only the hashes
+  of [[ref: witness]] public keys, but each witness's public key is published
+  with its first witness proof and is reused for its later proofs, so an
+  attacker able to calculate the private key from a published public key
+  could forge that witness's proofs. Witness lists set under v1.0 publish
+  the keys themselves, as `did:key` DIDs. Witnesses alone do not allow an attacker to
+  extend the genuine log, because each entry also has to be signed by an
+  authorized key, but they do not stop the alternative entries described
+  above.
+- **DIDs not yet upgraded.** A v1.0 DID that does not use `nextKeyHashes` has its
+  update keys published in `updateKeys` and can use them repeatedly, so it does
+  not have this protection until it is upgraded to v2.0. v1.0 also permits
+  only Ed25519 keys, so a DID has to be upgraded to v2.0 to use
+  ML-DSA-65 keys.
+
+The defence against an attacker able to calculate private keys is to stop
+relying on Ed25519 keys before such an attack is possible. v2.0 permits the
+post-quantum `mldsa65-jcs-2024` cryptosuite, so a DID using v2.0 needs no
+`method` upgrade to do so (see [Cryptographic
+Agility](#cryptographic-agility)):
+
+- **Keys that sign entries.** The [[ref: DID Controller]] signs an entry
+  with an ML-DSA-65 key, alone or together with an Ed25519 key, committed in
+  the previous entry's `nextKeyHashes`. From then on, every entry has to
+  have a post-quantum proof (see [Authorized Keys](#authorized-keys)),
+  signed by an ML-DSA-65 key committed in the entry before it, so an
+  attacker able to calculate Ed25519 private keys cannot sign an
+  alternative to any later entry, whether those entries are signed with
+  ML-DSA-65 keys alone or with both key types. Without that rule, an
+  attacker could replace an entry signed with both key types with one
+  signed by its Ed25519 key alone, because the previous entry does not fix how many proofs, or which
+  of the committed keys, an entry has.
+- **Entries that remain exposed.** The entries up to and including the
+  first entry with a post-quantum proof remain exposed to the alternative entries
+  described above, because each reveals the Ed25519 key that signed it. No
+  rule can protect them: an attacker that cannot replace one of them can
+  replace an earlier one instead. The exception is the DID's first entry,
+  which cannot be replaced because its content and signing keys are bound
+  into the [[ref: SCID]]. A DID whose first entry has an ML-DSA-65 proof
+  therefore has no exposed entries, and a [[ref: DID Controller]] creating
+  a DID that is to be protected from such attacks includes one.
+- **Witness keys.** [[ref: Witnesses]] use ML-DSA-65 keys, and the
+  [[ref: DID Controller]] sets a `witness` [[ref: parameter]] that lists the
+  hashes of those keys.
+- **Keys in the DIDDoc.** The [[ref: DID Controller]] uses post-quantum
+  verification methods in the [[ref: DIDDoc]]. Which key types the
+  [[ref: DIDDoc]] can contain is not limited by this specification.
+
+For more guidance on mitigating post-quantum attacks, implementers are
+advised to consult the [corresponding Implementation Guide
+section](https://didwebvh.info/latest/implementers-guide/prerotation-keys/#post-quantum-attacks).
 
 ### Resolver Validation Checklist (informative)
 
@@ -178,12 +272,22 @@ verification algorithm in this specification.
 
 **SCID & identity:** first entry's `parameters.scid` is the genesis self-hash; every entry's `state.id` parses as a `did:webvh` DID; every entry's `state.id` [[ref: SCID]] equals first entry's `parameters.scid` and [[ref: SCID]] in the DID; requested DID matches at least one entry's `state.id`; `portable: true` only in first entry; [[ref: SCID]] never changes.
 
-**Keys & proofs:** every proof has `type: DataIntegrityProof`, the `cryptosuite`
-and `proofPurpose` required by the active `method`; `verificationMethod` key in
-active `updateKeys`; under pre-rotation, `updateKeys` explicit in every entry
-and every key hashes to a value in previous `nextKeyHashes`.
+**Keys & proofs:** every proof has `type: DataIntegrityProof`, a `cryptosuite`
+permitted by the active `method` that matches the signing key's type
+(`eddsa-jcs-2022` for Ed25519, `mldsa65-jcs-2024` for ML-DSA-65), the
+`proofPurpose` required by the active `method`, and a
+`verificationMethod` that is the signing key's [[ref: multikey]] in the
+encoding defined for its key type; no `updateKeys` in any
+v2.0 entry; the first entry's proof keys, sorted and space-separated as the
+`versionId`, reproduce the [[ref: SCID]], with no duplicate or extra proofs;
+`nextKeyHashes` explicit
+in every entry; every proof on a later entry signed by a distinct key that
+hashes to a value in the previous entry's `nextKeyHashes` and has not signed
+an earlier entry; once an entry has a post-quantum (`mldsa65-jcs-2024`) proof, every later entry has one
+(or, for an upgrading entry, as defined in [Upgrading from v1.0 to
+v2.0](#upgrading-from-v10-to-v20)).
 
-**Witnesses:** `threshold` is positive integer ≤ count of distinct `witnesses[].id`; all `witnesses[].id` distinct; threshold met by counting verified proofs from distinct witness identifiers, not total proof count; each accepted proof's `versionId` corresponds to an entry in the `did.jsonl` being verified; proofs verified with key from the `did:key` body; `did:key` DID URL in proofs references the same key material in body and fragment (multibase values byte-equal).
+**Witnesses:** `threshold` is positive integer ≤ count of distinct `witnesses[].id`; all `witnesses[].id` distinct; threshold met by counting verified proofs from distinct witness identifiers, not total proof count; each accepted proof's `versionId` corresponds to an entry in the `did.jsonl` being verified; every `witnesses[].id` in a list set under v2.0 is a key hash; proofs verified using only the [[ref: multikey]] in `verificationMethod`; a proof counts for a witness only if the hash of that key equals the witness's `id` (or, for a list set under v1.0, the key equals the body of the `did:key` `id`).
 
 **Failure modes:** unknown parameter values, malformed `witness`, hash algorithm mismatch, and cryptosuite mismatch all **MUST** fail resolution — never silently coerced.
 
