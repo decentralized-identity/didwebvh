@@ -80,7 +80,7 @@ for its simplicity and self-contained nature, making it well-suited for
 ephemeral, offline, or peer-to-peer use cases. However, `did:key` DIDs are
 inherently static — they cannot be updated or rotated — which limits their use
 in long-lived or high-assurance contexts. `did:key` is commonly used in
-`did:webvh` implementations for keys such as the [[ref: Pre-Rotation Key]] and Update Key, where its simplicity and cryptographic
+`did:webvh` implementations for keys such as [[ref: witness]] keys, where its simplicity and cryptographic
 self-sufficiency are advantageous.
 
 [[def: Entry Hash, entryHash, entry hashes]]
@@ -113,9 +113,12 @@ streaming JSON data or log files.
 [[def: Pre-Rotation, Key Pre-Rotation, Pre-Rotation Key]]
 
 ~ A technique for a controller of a cryptographic key to commit to the public
-key it will rotate to next, without exposing that actual public key. It protects
-from an attacker that gains knowledge of the current private key from being
-able to rotate to a new key known only to the attacker.
+key it will rotate to next, without exposing that actual public key. v1.0 of
+this specification uses the term for the optional use of the `nextKeyHashes`
+[[ref: parameter]]. In v1.1, `nextKeyHashes` is how every key that signs a
+[[ref: log entry]] is authorized, and the term is not used. See [Next Key
+Hash Generation and
+Verification](#next-key-hash-generation-and-verification).
 
 [[def: Linked-VP, Linked Verifiable Presentation]]
 
@@ -124,15 +127,28 @@ about the DID subject can be found. The [Decentralized Identity
 Foundation](https://identity.foundation/) hosts the [Linked VP
 Specification](https://identity.foundation/linked-vp/).
 
+[[def: ML-DSA]]
+
+~ The Module-Lattice-Based Digital Signature Algorithm, standardized by NIST
+in [[spec:fips-204]], designed to resist attacks by quantum computers. It has
+three parameter sets, ML-DSA-44, ML-DSA-65 and ML-DSA-87, in increasing order
+of security strength and of key and signature size. `did:webvh` v1.1 permits
+ML-DSA keys, used with the cryptosuites defined in
+[[spec:di-quantum-resistant]], to sign [[ref: log entries]] and
+[[ref: witness]] proofs.
+
 [[def: multibase]]
 
 ~ A specification for encoding binary data as a string using a prefix that
 indicates the encoding.
 
-[[def: multikey]]
+[[def: multikey, multikeys]]
 
 ~ A verification method that encodes key types into a single binary stream that
-is then encoded as a [[ref: multibase]] value.
+is then encoded as a [[ref: multibase]] value. In `did:webvh`, the
+[[ref: multikey]] of an Ed25519 key is [[ref: base58btc]] encoded and begins
+`z6Mk`, and that of an [[ref: ML-DSA]] key is base64url encoded and begins
+`u`, as defined in [Key Types and Encodings](#key-types-and-encodings).
 
 [[def: multihash]]
 
@@ -155,8 +171,16 @@ cryptosuites. This enables support for very long lasting identifiers -- decades.
 
 ~ An object identifier derived from initial data such that an attacker could not
 create a new object with the same identifier. The input for a `did:webvh` SCID is
-the initial [[ref: DIDDoc]] with the placeholder `{SCID}` wherever the SCID is to be
-placed.
+the first [[ref: log entry]], including the initial [[ref: DIDDoc]], with the
+placeholder `{SCID}` wherever the SCID is to be placed, and, in v1.1, the
+public keys that sign that entry.
+
+[[def: used key, used keys]]
+
+~ A key that has signed a proof on a [[ref: log entry]] of a DID, or, for a
+DID upgraded from v1.0, a key in the `updateKeys` of any v1.0 entry. The hash
+of a used key cannot appear in a `nextKeyHashes` set afterwards. See
+[Authorized Keys](#authorized-keys).
 
 [[def: Verifiable Credential, Verifiable Credentials]]
 

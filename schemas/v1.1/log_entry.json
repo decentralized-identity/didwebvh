@@ -1,0 +1,302 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "DID WebVH 1.1 Log Entry",
+    "description": "A log entry from a log file for webvh 1.1. Entries whose active method is did:webvh:1.0, which may include updateKeys, are validated with the v1.0 schema.",
+    "type": "object",
+    "properties": {
+        "versionId": {
+            "type": "string"
+        },
+        "versionTime": {
+            "type": "string",
+            "format": "date-time"
+        },
+        "parameters": {
+            "$ref": "#/schemas/didParameters"
+        },
+        "state": {
+            "$ref": "#/schemas/didDocument"
+        },
+        "proof": {
+            "oneOf": [
+                {
+                    "$ref": "#/schemas/dataIntegrityProof"
+                },
+                {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/schemas/dataIntegrityProof"
+                    },
+                    "minItems": 1
+                }
+            ]
+        }
+    },
+    "required": [
+        "versionId",
+        "versionTime",
+        "parameters",
+        "state"
+    ],
+    "schemas": {
+        "didParameters": {
+            "type": "object",
+            "properties": {
+                "method": {
+                    "const": "did:webvh:1.1"
+                },
+                "scid": {
+                    "type": "string"
+                },
+                "portable": {
+                    "type": "boolean"
+                },
+                "nextKeyHashes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "uniqueItems": true
+                },
+                "watchers": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "minItems": 1,
+                    "uniqueItems": true
+                },
+                "witness": {
+                    "type": "object",
+                    "properties": {
+                        "threshold": {
+                            "type": "integer",
+                            "minimum": 1
+                        },
+                        "witnesses": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "id": {
+                                        "type": "string"
+                                    }
+                                }
+                            },
+                            "minItems": 1,
+                            "uniqueItems": true
+                        }
+                    }
+                },
+                "deactivated": {
+                    "type": "boolean"
+                },
+                "ttl": {
+                    "type": "integer"
+                }
+            },
+            "not": {
+                "required": ["updateKeys"]
+            }
+        },
+        "verificationMethod": {
+            "type": "object",
+            "properties": {
+                "type": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "type",
+                "id"
+            ]
+        },
+        "didDocument": {
+            "type": "object",
+            "properties": {
+                "@context": {
+                    "oneOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            },
+                            "minItems": 1,
+                            "uniqueItems": true
+                        }
+                    ]
+                },
+                "id": {
+                    "type": "string"
+                },
+                "verificationMethod": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/schemas/verificationMethod"
+                    }
+                },
+                "assertionMethod": {
+                    "type": "array",
+                    "items": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/schemas/verificationMethod"
+                            },
+                            {
+                                "type": "string"
+                            }
+                        ]
+                    }
+                },
+                "authentication": {
+                    "type": "array",
+                    "items": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/schemas/verificationMethod"
+                            },
+                            {
+                                "type": "string"
+                            }
+                        ]
+                    }
+                },
+                "capabilityInvocation": {
+                    "type": "array",
+                    "items": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/schemas/verificationMethod"
+                            },
+                            {
+                                "type": "string"
+                            }
+                        ]
+                    }
+                },
+                "capabilityDelegation": {
+                    "type": "array",
+                    "items": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/schemas/verificationMethod"
+                            },
+                            {
+                                "type": "string"
+                            }
+                        ]
+                    }
+                },
+                "keyAgreement": {
+                    "type": "array",
+                    "items": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/schemas/verificationMethod"
+                            },
+                            {
+                                "type": "string"
+                            }
+                        ]
+                    }
+                },
+                "service": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "type": {
+                                "type": "string"
+                            },
+                            "id": {
+                                "type": "string"
+                            },
+                            "serviceEndpoint": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "type",
+                            "id",
+                            "serviceEndpoint"
+                        ]
+                    }
+                }
+            },
+            "required": [
+                "@context",
+                "id"
+            ]
+        },
+        "dataIntegrityProof": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "type": {
+                    "const": "DataIntegrityProof"
+                },
+                "cryptosuite": {
+                    "enum": ["eddsa-jcs-2022", "mldsa44-jcs-2024", "mldsa65-jcs-2024"]
+                },
+                "proofPurpose": {
+                    "const": "assertionMethod"
+                },
+                "proofValue": {
+                    "type": "string"
+                },
+                "verificationMethod": {
+                    "type": "string"
+                },
+                "created": {
+                    "type": "string",
+                    "format": "date-time"
+                },
+                "expires": {
+                    "type": "string",
+                    "format": "date-time"
+                }
+            },
+            "required": [
+                "type",
+                "cryptosuite",
+                "verificationMethod",
+                "proofPurpose",
+                "proofValue"
+            ],
+            "oneOf": [
+                {
+                    "properties": {
+                        "cryptosuite": { "const": "eddsa-jcs-2022" },
+                        "verificationMethod": {
+                            "pattern": "^did:key:z6Mk[1-9A-HJ-NP-Za-km-z]+#z6Mk[1-9A-HJ-NP-Za-km-z]+$"
+                        }
+                    }
+                },
+                {
+                    "properties": {
+                        "cryptosuite": { "const": "mldsa44-jcs-2024" },
+                        "verificationMethod": {
+                            "pattern": "^did:key:ukC[A-Za-z0-9_-]{1750}#ukC[A-Za-z0-9_-]{1750}$"
+                        }
+                    }
+                },
+                {
+                    "properties": {
+                        "cryptosuite": { "const": "mldsa65-jcs-2024" },
+                        "verificationMethod": {
+                            "pattern": "^did:key:ukS[A-Za-z0-9_-]{2604}#ukS[A-Za-z0-9_-]{2604}$"
+                        }
+                    }
+                }
+            ]
+        }
+    }
+}
