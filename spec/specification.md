@@ -1244,9 +1244,10 @@ by the chain of [[ref: entry hashes]].
 Each [[ref: Data Integrity]] proof defined by this specification — the proofs
 on [[ref: log entries]] and [[ref: witness]] proofs — identifies the key that
 signed it in its `verificationMethod`, using the [[ref: did:key]] DID URL of
-the key's verification method. To keep the [[ref: DID Log]] small, a proof on
-a [[ref: log entry]] **MAY** instead identify a key revealed in an earlier
-entry by the key's hash, in a `verificationHash` property. The proof is
+the key's verification method. That DID URL contains the full public key
+twice, which for a post-quantum key adds several kilobytes to every proof. So
+a proof on a [[ref: log entry]] **MAY** instead identify a key revealed in an
+earlier entry by the key's hash, in a `verificationHash` property. The proof is
 therefore stored in the [[ref: DID Log]] in one of two forms:
 
 - **With a `verificationMethod`:** the proof is stored exactly as it was
