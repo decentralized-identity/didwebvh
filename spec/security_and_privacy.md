@@ -56,7 +56,7 @@ Residual risks include:
 - Compromise of the web hosting infrastructure serving the DID resources.
   - While this can impact access to the DID Log and associated files, it does not compromise the integrity of the log entries themselves, nor the verifiability of the DID.
 - Compromise of controller private keys.
-  - [Committed next keys](#next-key-hash-generation-and-verification) limit this risk: a compromised key that has already signed an entry cannot sign another, and a key committed in `nextKeyHashes` but not yet used is not revealed.
+  - [Committed next keys](#next-key-hash-generation-and-verification) limit this risk: a compromised key can sign entries only until the [[ref: DID Controller]] sets a new `nextKeyHashes` that does not list it, after which it can never sign again, and a key committed in `nextKeyHashes` but not yet used is not revealed. Setting a new `nextKeyHashes` in every entry leaves a key that has signed an entry with no further use.
   - Additional good security practices **SHOULD** also be followed, such as using hardware security modules (HSMs) or secure enclaves for key storage, enforcing strong access controls, maintaining secure backups of critical keys, and performing regular key rotations.
 - Weaknesses in underlying cryptographic algorithms after deployment.
 - Misconfiguration of cache control or TTL values.
@@ -65,7 +65,7 @@ Residual risks include:
 
 ### Integrity Protection and Update Authentication
 
-All DID operations (create, update, deactivate) are integrity-protected by the cryptographic verification of [[ref: DID Log entries]]. Update authentication is provided by verifying the [[ref: DID Controller]]'s proof(s) against the keys authorized for the entry: the keys bound into the [[ref: SCID]] for the first entry, or a key committed in the previous entry's `nextKeyHashes` that has not signed an earlier entry (see [Authorized Keys](#authorized-keys)).
+All DID operations (create, update, deactivate) are integrity-protected by the cryptographic verification of [[ref: DID Log entries]]. Update authentication is provided by verifying the [[ref: DID Controller]]'s proof(s) against the keys authorized for the entry: the keys bound into the [[ref: SCID]] for the first entry, or a key whose hash is in the active `nextKeyHashes` (see [Authorized Keys](#authorized-keys)).
 
 Because a `did:webvh` DID document and its associated log entries are self-certifying, they can be verified and trusted regardless of how they are retrieved — whether directly from the host, via a cache, through a CDN, from a [DID Watcher](#did-watchers), or via a trusted resolver service. The verification process ensures authenticity and integrity independent of the transport channel.
 
@@ -165,19 +165,28 @@ the private key of an elliptic curve key pair, such as an Ed25519 key used with
 the `eddsa-jcs-2022` cryptosuite, from its public key. An attacker able to do
 so could use any public key it sees to sign an update to the DID.
 
-`did:webvh` requires each entry to commit, by hash, to the keys that can
-sign the next entry, and allows each key to sign only one entry. This
-technique, known as [[ref: key pre-rotation]], limits this threat for the
-keys that authorize updates:
+`did:webvh` commits, by hash in `nextKeyHashes`, to the keys that can sign
+later entries. This technique, known as [[ref: key pre-rotation]], limits
+this threat for the keys that authorize updates, when the
+[[ref: DID Controller]] sets a new `nextKeyHashes` in every entry signed
+with such a key, as this specification recommends:
 
 - A key that can sign the next [[ref: log entry]] is published only as a hash,
-  in the previous entry's `nextKeyHashes`. Calculating a public key from
+  in the active `nextKeyHashes`. Calculating a public key from
   its hash is not expected to become feasible with a quantum computer, so the
   attack cannot start until the key is revealed.
-- A key is revealed only when it signs an entry, and it then becomes a
-  [[ref: used key]] that cannot sign a later entry in the log. Calculating its
+- A key is revealed only when it signs an entry. If that entry sets a new
+  `nextKeyHashes`, the key is no longer authorized, and, as a
+  [[ref: used key]], it can never be committed to again. Calculating its
   private key therefore does not let the attacker extend the
   genuine [[ref: DID Log]].
+
+A [[ref: DID Controller]] that omits `nextKeyHashes` from an entry signed
+with such a key leaves the revealed key authorized to sign the next entry,
+so an attacker that calculates its private key could extend the genuine
+[[ref: DID Log]]. A post-quantum key can safely sign many entries, which is
+why this specification recommends a new `nextKeyHashes` only for entries
+that have no post-quantum proof.
 
 Some exposure remains:
 
@@ -185,7 +194,7 @@ Some exposure remains:
   reveals the key that signed it. An attacker that calculates that private key
   can sign a *different* entry in the same position, starting an alternative
   log that replaces the genuine entry and every entry after it. In the
-  alternative log the key has not been used, so the entry verifies, and
+  alternative log the key is still authorized, so the entry verifies, and
   committing to the next keys does not prevent this. The same applies to an entry
   that has been shared, such as with [[ref: witnesses]], but not yet
   published. For resolvers to use the alternative log, the attacker would
@@ -240,17 +249,20 @@ verification algorithm in this specification.
 
 **Keys & proofs:** every proof has `type: DataIntegrityProof`, the `cryptosuite`
 and `proofPurpose` required by the active `method`, and a
-`verificationMethod` that is the signing key's [[ref: multikey]]; no `updateKeys` in any
+`verificationMethod` that is the signing key's [[ref: did:key]] verification
+method, with the fragment the [[ref: did:key]] specification defines for the
+key type, or, on a log-entry proof after the first entry only, a
+`verificationHash` matching a key revealed in an earlier entry's proof,
+restored to its `verificationMethod` before verification; no `updateKeys` in any
 v2.0 entry; the first entry's proof keys, sorted and space-separated as the
 `versionId`, reproduce the [[ref: SCID]], with no duplicate or extra proofs;
-`nextKeyHashes` explicit
-in every entry; every proof on a later entry signed by a distinct key that
-hashes to a value in the previous entry's `nextKeyHashes` and has not signed
-an earlier entry
-(or, for an upgrading entry, as defined in [Upgrading from v1.0 to
-v2.0](#upgrading-from-v10-to-v20)).
+`nextKeyHashes` explicit in the first entry; every proof on a later entry
+signed by a distinct key that hashes to a value in the active
+`nextKeyHashes` (or, for an upgrading entry, as defined in [Upgrading from
+v1.0 to v2.0](#upgrading-from-v10-to-v20)); no `nextKeyHashes` set with the
+hash of a key that has signed an entry.
 
-**Witnesses:** `threshold` is positive integer ≤ count of distinct `witnesses[].id`; all `witnesses[].id` distinct; threshold met by counting verified proofs from distinct witness identifiers, not total proof count; each accepted proof's `versionId` corresponds to an entry in the `did.jsonl` being verified; every `witnesses[].id` in a list set under v2.0 is a key hash; proofs verified using only the [[ref: multikey]] in `verificationMethod`; a proof counts for a witness only if the hash of that key equals the witness's `id` (or, for a list set under v1.0, the key equals the body of the `did:key` `id`).
+**Witnesses:** `threshold` is positive integer ≤ count of distinct `witnesses[].id`; all `witnesses[].id` distinct; threshold met by counting verified proofs from distinct witness identifiers, not total proof count; each accepted proof's `versionId` corresponds to an entry in the `did.jsonl` being verified; every `witnesses[].id` in a list set under v2.0 is a key hash; no `verificationHash` in witness proofs; proofs verified using only the [[ref: multikey]] in the `did:key` DID of the `verificationMethod`; a proof counts for a witness only if the hash of that key equals the witness's `id` (or, for a list set under v1.0, the key equals the body of the `did:key` `id`).
 
 **Failure modes:** unknown parameter values, malformed `witness`, hash algorithm mismatch, and cryptosuite mismatch all **MUST** fail resolution — never silently coerced.
 

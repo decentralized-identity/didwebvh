@@ -70,10 +70,6 @@ remains a v1.0 DID, if any of the following applies:
 - It has been deactivated, so no entry can follow the deactivating entry. See
   [Deactivate (Revoke)](#deactivate-revoke).
 
-A v1.0 DID whose `nextKeyHashes` commits only to keys already revealed in
-`updateKeys` can be upgraded, but only after an additional v1.0 entry, as
-described in item 2.
-
 1. **`method` value.** The upgrading entry **MUST** set the `method`
    [[ref: parameter]] to `did:webvh:2.0`. No change to the permitted hash
    algorithm or [[ref: Data Integrity]] cryptosuite is made in v2.0, so no
@@ -85,16 +81,14 @@ described in item 2.
    listed in `updateKeys`, which can appear in any entry, and committing to
    the next keys in `nextKeyHashes` is optional. In v2.0, `updateKeys` is
    not used (the keys that sign the first entry are bound into the
-   [[ref: SCID]] instead), and `nextKeyHashes` is required in every entry:
-   every proof on an entry is signed by a key whose hash is in the previous
-   entry's `nextKeyHashes`, and a key can sign only one entry, as defined in
-   [Authorized Keys](#authorized-keys). Because the entry before the
-   upgrading entry is a v1.0 entry, the keys authorized to sign the
-   upgrading entry are determined from the v1.0 [[ref: parameters]] in
-   effect before it, as follows.
-   - The upgrading entry **MUST** include `nextKeyHashes`, committing to
-     the keys that can sign the next entry, and **MUST NOT** include
-     `updateKeys`.
+   [[ref: SCID]] instead), and every later entry is signed by keys whose
+   hashes are in the active `nextKeyHashes`, which carries forward when an
+   entry omits it, as defined in [Authorized Keys](#authorized-keys).
+   `nextKeyHashes` is therefore no longer an optional feature. Because the
+   entry before the upgrading entry is a v1.0 entry, the keys authorized to
+   sign the upgrading entry are determined from the v1.0
+   [[ref: parameters]] in effect before it, as follows.
+   - The upgrading entry **MUST NOT** include `updateKeys`.
    - **Empty `nextKeyHashes` has a different meaning.** In v1.0, setting
      `nextKeyHashes` to `[]` turns off the commitment to next keys, and the
      DID continues to be updated with the keys in `updateKeys`. In v2.0,
@@ -108,7 +102,9 @@ described in item 2.
      effect before it — the keys that could sign the entry under v1.0. For the upgrading entry, that
      `updateKeys` plays the role that the keys bound into the [[ref: SCID]]
      play for the first entry of a v2.0 DID. If it is `[]`, no entry can
-     follow it, and the DID cannot be upgraded.
+     follow it, and the DID cannot be upgraded. The upgrading entry **MUST**
+     set `nextKeyHashes` to a non-empty value; otherwise no key is
+     authorized to sign a later entry.
    - **`nextKeyHashes` non-empty under v1.0.** If the `nextKeyHashes` in
      effect before the upgrading entry is non-empty, every proof on the
      upgrading entry **MUST** be signed by a key whose hash, calculated as
@@ -116,19 +112,12 @@ described in item 2.
      Verification](#next-key-hash-generation-and-verification), is in it.
      Under v1.0, such a key would be listed in the entry's `updateKeys`;
      under v2.0, it is not listed, and is identified only by the proof's
-     `verificationMethod`.
+     `verificationMethod`. The upgrading entry **MAY** omit
+     `nextKeyHashes`, in which case the v1.0 value remains in effect.
    - **Used keys.** Every key in the `updateKeys` of any v1.0 entry is a
-     [[ref: used key]], and cannot sign the upgrading entry or any later
-     entry, with one exception: when the `nextKeyHashes` in effect under
-     v1.0 is empty, a key in the `updateKeys` in effect before the upgrading
-     entry can sign the upgrading entry, even if it signed earlier v1.0
-     entries, as v1.0 permits. The keys that sign the upgrading entry are
-     then used keys as well, and cannot sign any later entry.
-   - v1.0 permits, but discourages, committing in `nextKeyHashes` to a key
-     that has already been revealed in `updateKeys`. A
-     [[ref: DID Controller]] whose `nextKeyHashes` commits only to such keys
-     **MUST**, before upgrading, publish a v1.0 entry whose `nextKeyHashes`
-     commits to keys not yet revealed.
+     [[ref: used key]], as is every key that signs the upgrading entry. Their
+     hashes **MUST NOT** appear in a `nextKeyHashes` set in the upgrading
+     entry or any later entry.
    - Every entry after the upgrading entry is signed as defined in
      [Authorized Keys](#authorized-keys).
    - The [[ref: SCID]] of an upgraded DID does not change. Its first entry
@@ -196,14 +185,14 @@ described in item 2.
    [[ref: parameter]] is a `did:key` DID, and witness proofs identify their
    key with a `did:key` DID URL. In v2.0, each witness `id` is the hash of
    the witness's public key, and the `verificationMethod` of each witness
-   proof is the key's [[ref: multikey]] (see [The `witness`
-   Parameter](#the-witness-parameter) and [Proof Verification
+   proof remains the key's [[ref: did:key]] verification method (see [The
+   `witness` Parameter](#the-witness-parameter) and [Proof Verification
    Methods](#proof-verification-methods)).
    - A [[ref: DID Controller]] does not have to change its witnesses to
      upgrade. A `witness` [[ref: parameter]] set in a v1.0 entry remains in
      effect after the upgrade, with its `did:key` `id` values, until a later
      entry replaces it. Witness proofs on the upgrading entry and later
-     entries use the v2.0 form, and a proof is attributed to a witness in
+     entries are verified under v2.0, and a proof is attributed to a witness in
      such a list when its key equals the [[ref: multikey]] in the body of the
      witness's `did:key` DID.
    - A `witness` [[ref: parameter]] set in the upgrading entry or any later
@@ -253,13 +242,22 @@ described in [Upgrading a DID](#upgrading-a-did).
    entry. The keys that sign the first entry are bound into the
    [[ref: SCID]] instead (item 6), and every later entry is authorized by
    `nextKeyHashes` (item 7).
-5. **`nextKeyHashes` required, and `[]` now stops updates.** The name and
-   the hash calculation are unchanged, but:
-   - `nextKeyHashes` is required in **every** entry and is never
-     inherited, so an update entry's `parameters` can no longer be `{}`.
-   - It holds the hashes of the keys that can sign the next entry. In
+5. **`nextKeyHashes` authorizes keys, and `[]` now stops updates.** The
+   name and the hash calculation are unchanged, but:
+   - `nextKeyHashes` is required in the first entry, and a later entry may
+     omit it, in which case the active value carries forward. In v1.0 it is
+     optional, but once set to a non-empty value it has to be repeated in
+     every later entry, until it is set to `[]`.
+   - It holds the hashes of the keys that can sign later entries, and a key
+     whose hash is in the active value can sign any number of entries. In
      v1.0, it holds the hashes of the keys in the next entry's
      `updateKeys`.
+   - A value set in an entry cannot contain the hash of a
+     [[ref: used key]]: a key that has signed an entry, or a key in the
+     `updateKeys` of a v1.0 entry.
+   - Setting a new value in each entry with no post-quantum proof is
+     recommended, so that the key that signed it cannot sign again (see the
+     `nextKeyHashes` [[ref: parameter]]).
    - **`nextKeyHashes: []` has the opposite effect.** In v1.0 it turns off
      the commitment to next keys, and updates continue with `updateKeys`.
      In v2.0 it permanently stops all further updates. An implementation
@@ -290,25 +288,32 @@ described in [Upgrading a DID](#upgrading-a-did).
    - The first entry has exactly one proof from each key bound into the
      [[ref: SCID]], and all of them must be valid.
    - Every proof on a later entry is signed by a key whose hash is in the
-     previous entry's `nextKeyHashes`, and that is not a [[ref: used key]]:
-     a key can sign only one entry. An entry can have several proofs, each
-     from a different key, and all of them must be valid. Resolvers track
-     used keys across the whole log, including the keys in the `updateKeys`
-     of v1.0 entries of an upgraded DID, with one exception for the
-     upgrading entry (item 2 of [Upgrading from v1.0 to
-     v2.0](#upgrading-from-v10-to-v20)).
+     active `nextKeyHashes`, which carries forward when an entry omits it.
+     An entry can have several proofs, each from a different key, and all
+     of them must be valid. Resolvers track [[ref: used keys]] across the
+     whole log, including the keys in the `updateKeys` of v1.0 entries of an
+     upgraded DID, and reject an entry that sets `nextKeyHashes` to a list
+     containing the hash of one.
    - The proofs on an entry that upgrades a DID from v1.0 are signed by keys
      determined from the v1.0 [[ref: parameters]] before it, as defined in
      [Upgrading from v1.0 to v2.0](#upgrading-from-v10-to-v20).
 
    See [Authorized Keys](#authorized-keys) and [Next Key Hash Generation
    and Verification](#next-key-hash-generation-and-verification).
-8. **Proof `verificationMethod`.** The `verificationMethod` of a log entry
-   proof, and of a witness proof, is the signing key's [[ref: multikey]],
-   not a `did:key:<multikey>#<multikey>` DID URL. The resolver takes the key
-   directly from the value and never dereferences it. v1.0 requires only
-   that a log entry proof's `verificationMethod` resolve to a key in
-   `updateKeys`. See [Proof Verification
+8. **Proof `verificationMethod` and `verificationHash`.** The
+   `verificationMethod` of a log entry proof, and of a witness proof, is
+   still the signing key's [[ref: did:key]] verification method, but it
+   **MUST** be exactly the identifier that the current [[ref: did:key]]
+   specification defines for the key type: `did:key:<multikey>#<multikey>`
+   for Ed25519 keys, and `did:key:<multikey>#vm` for key types, such as
+   ML-DSA, for which that specification defines the `vm` fragment. The
+   resolver takes the key from the `did:key` DID and never obtains it from
+   another source. In addition, a proof on a log entry after the first can
+   replace its `verificationMethod` with a `verificationHash`, the hash of a
+   key revealed in an earlier entry's proof. Resolvers keep the revealed
+   keys and their hashes while processing the log, and restore the
+   `verificationMethod` before verifying such a proof. Witness proofs do not
+   use `verificationHash`. See [Proof Verification
    Methods](#proof-verification-methods) and [Authorized
    Keys](#authorized-keys).
 9. **Witness `id` values.** Each witness `id` in a `witness`

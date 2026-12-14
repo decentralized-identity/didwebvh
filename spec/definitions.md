@@ -83,13 +83,13 @@ requiring no registry, ledger, or network interaction to resolve. It is valued
 for its simplicity and self-contained nature, making it well-suited for
 ephemeral, offline, or peer-to-peer use cases. However, `did:key` DIDs are
 inherently static — they cannot be updated or rotated — which limits their use
-in long-lived or high-assurance contexts. In v1.0 of `did:webvh`, `did:key`
-DID URLs identify the keys that sign [[ref: log entries]] and
-[[ref: witness]] proofs, and `did:key` DIDs identify
-[[ref: witnesses]]. From v2.0, proofs identify their signing key by its
-[[ref: multikey]] and witnesses are identified by the hash of their key.
-`did:key` remains in use only for v1.0 [[ref: log entries]] and for witness
-lists set in them, which can stay active after a DID is upgraded.
+in long-lived or high-assurance contexts. In `did:webvh`, the
+`verificationMethod` of a proof on a [[ref: log entry]] or a
+[[ref: witness]] proof is the `did:key` verification method of the signing
+key. In v1.0, `did:key` DIDs also identify [[ref: witnesses]]; from v2.0,
+witnesses are identified by the hash of their key, and `did:key` DIDs
+remain witness identifiers only in witness lists set in v1.0
+[[ref: log entries]], which can stay active after a DID is upgraded.
 
 [[def: Entry Hash, entryHash, entry hashes]]
 
@@ -124,9 +124,8 @@ streaming JSON data or log files.
 cryptographic key to commit to the public key it will rotate to next, without
 exposing that public key. It prevents an attacker that gains knowledge of the
 current private key from rotating to a new key known only to the attacker. In
-`did:webvh`, each [[ref: log entry]] commits, in its `nextKeyHashes`
-[[ref: parameter]], to the hashes of the keys that can sign the next entry,
-and each key can sign only one entry.
+`did:webvh`, the `nextKeyHashes` [[ref: parameter]] commits to the hashes
+of the keys that can sign later entries.
 
 [[def: Linked-VP, Linked Verifiable Presentation]]
 
@@ -164,6 +163,14 @@ issuer has generated the DID, and how the resolver must process the DID [[ref: L
 `did:webvh` log handling, such as evolving the set of permitted hash algorithms or
 cryptosuites. This enables support for very long lasting identifiers -- decades.
 
+[[def: revealed key, revealed keys]]
+
+~ A key identified by the `verificationMethod` of a proof on a
+[[ref: log entry]] that is earlier in the [[ref: DID Log]]. A later proof
+signed by a revealed key can identify it by its hash, in a
+`verificationHash`, instead of repeating the key. See [Proof Verification
+Methods](#proof-verification-methods).
+
 [[def: self-certifying identifier, self-certifying identifiers, SCID, SCIDs]]
 
 ~ An object identifier derived from initial data such that an attacker could not
@@ -174,11 +181,11 @@ that sign the entry as its `versionId`.
 
 [[def: used key, used keys]]
 
-~ A key that can no longer authorize a [[ref: log entry]]: a key that signed
-a proof of an earlier entry, or, for a DID upgraded
-from v1.0, a key in the `updateKeys` of any v1.0 entry. See [Authorized
-Keys](#authorized-keys) and, for the one entry where a v1.0 `updateKeys` key
-can still sign even if it has signed before, [Upgrading from v1.0 to v2.0](#upgrading-from-v10-to-v20).
+~ A key that has signed a proof on a [[ref: log entry]] of the DID, or, for
+a DID upgraded from v1.0, a key in the `updateKeys` of any v1.0 entry. The
+hash of a used key cannot appear in any `nextKeyHashes` set afterwards, so a
+used key can sign further entries only while the `nextKeyHashes` that
+authorized it remains in effect. See [Authorized Keys](#authorized-keys).
 
 [[def: Verifiable Credential, Verifiable Credentials]]
 

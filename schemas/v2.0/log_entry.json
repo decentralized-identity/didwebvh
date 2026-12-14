@@ -25,9 +25,9 @@
                 {
                     "type": "array",
                     "items": {
-                        "$ref": "#/schemas/dataIntegrityProof",
-                        "minItems": 1
-                    }
+                        "$ref": "#/schemas/dataIntegrityProof"
+                    },
+                    "minItems": 1
                 }
             ]
         }
@@ -97,9 +97,17 @@
                     "type": "integer"
                 }
             },
-            "required": [
-                "nextKeyHashes"
-            ],
+            "$comment": "nextKeyHashes is required only in the first entry, the only entry with scid; later entries may omit it.",
+            "if": {
+                "required": [
+                    "scid"
+                ]
+            },
+            "then": {
+                "required": [
+                    "nextKeyHashes"
+                ]
+            },
             "not": {
                 "required": [
                     "updateKeys"
@@ -288,7 +296,11 @@
                 },
                 "verificationMethod": {
                     "type": "string",
-                    "pattern": "^z[1-9A-HJ-NP-Za-km-z]+$"
+                    "pattern": "^did:key:z6Mk[1-9A-HJ-NP-Za-km-z]+#z6Mk[1-9A-HJ-NP-Za-km-z]+$"
+                },
+                "verificationHash": {
+                    "type": "string",
+                    "pattern": "^[1-9A-HJ-NP-Za-km-z]+$"
                 },
                 "created": {
                     "type": "string",
@@ -302,9 +314,20 @@
             "required": [
                 "type",
                 "cryptosuite",
-                "verificationMethod",
                 "proofPurpose",
                 "proofValue"
+            ],
+            "oneOf": [
+                {
+                    "required": [
+                        "verificationMethod"
+                    ]
+                },
+                {
+                    "required": [
+                        "verificationHash"
+                    ]
+                }
             ]
         }
     }

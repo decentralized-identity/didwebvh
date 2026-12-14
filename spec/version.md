@@ -27,11 +27,14 @@ The following lists the substantive changes in each version of the specification
     that sign the first entry are instead bound into the [[ref: SCID]]: the
     `versionId` input to the [[ref: SCID]] is their [[ref: multikeys]],
     sorted and separated by spaces, and the first entry has one proof from
-    each of them. `nextKeyHashes`
-    is required in every entry: every proof on a later entry is signed by a
-    key whose hash is in the previous entry's `nextKeyHashes`, and a key can
-    sign only one entry. An entry can have more than one proof, such as for
-    hybrid signatures. A hash can be listed in several entries.
+    each of them. `nextKeyHashes` is required in the first entry and
+    carries forward when a later entry omits it: every proof on a later
+    entry is signed by a key whose hash is in the active `nextKeyHashes`,
+    and such a key can sign any number of entries. Once a key has signed an
+    entry, its hash cannot appear in a `nextKeyHashes` set afterwards, so
+    setting a new list retires the keys that have signed. An entry with no
+    post-quantum proof **SHOULD** set a new `nextKeyHashes`. An entry can
+    have more than one proof, such as for hybrid signatures.
     Setting `nextKeyHashes` to `[]` now stops further
     updates, where in v1.0 it turned off the commitment to next keys.
     [Upgrading from v1.0 to v2.0](#upgrading-from-v10-to-v20) defines which
@@ -39,9 +42,14 @@ The following lists the substantive changes in each version of the specification
     `nextKeyHashes` in use under v1.0.
   - Changes how proofs identify their signing key and how witnesses are
     identified. The `verificationMethod` of log entry proofs and
-    [[ref: witness]] proofs is the signing key's [[ref: multikey]], not a
-    `did:key:<multikey>#<multikey>` DID URL, which repeats the key — a
-    significant cost for large post-quantum keys. Each witness `id` is the
+    [[ref: witness]] proofs is the signing key's [[ref: did:key]]
+    verification method, exactly as the [[ref: did:key]] specification
+    defines it for the key type, such as `did:key:<multikey>#vm` for
+    ML-DSA keys, rather than repeating a large post-quantum key in the
+    fragment. A proof on a log entry after the first can instead identify
+    a key revealed in an earlier entry's proof by its hash, in a
+    `verificationHash`, which resolvers replace with the
+    `verificationMethod` before verifying the proof. Each witness `id` is the
     hash of the witness's public key, calculated as for `nextKeyHashes`,
     not a `did:key` DID. A witness list set under v1.0 stays in effect after
     an upgrade until it is replaced. See [Proof Verification
