@@ -280,7 +280,7 @@
                     "const": "DataIntegrityProof"
                 },
                 "cryptosuite": {
-                    "enum": ["eddsa-jcs-2022", "mldsa65-jcs-2024"]
+                    "enum": ["eddsa-jcs-2022", "mldsa44-jcs-2024", "mldsa65-jcs-2024"]
                 },
                 "proofPurpose": {
                     "const": "assertionMethod"
@@ -313,6 +313,14 @@
                         "cryptosuite": { "const": "eddsa-jcs-2022" },
                         "verificationMethod": {
                             "pattern": "^did:key:z6Mk[1-9A-HJ-NP-Za-km-z]+#z6Mk[1-9A-HJ-NP-Za-km-z]+$"
+                        }
+                    }
+                },
+                {
+                    "properties": {
+                        "cryptosuite": { "const": "mldsa44-jcs-2024" },
+                        "verificationMethod": {
+                            "pattern": "^did:key:ukC[A-Za-z0-9_-]{1750}#vm$"
                         }
                     }
                 },
