@@ -72,14 +72,14 @@ remains a v1.0 DID, if any of the following applies:
 
 1. **`method` value.** The upgrading entry **MUST** set the `method`
    [[ref: parameter]] to `did:webvh:2.0`. v2.0 keeps the v1.0 hash algorithm
-   (SHA-256) and cryptosuite (`eddsa-jcs-2022`) and adds the
-   `mldsa65-jcs-2024` cryptosuite for ML-DSA-65 keys, so the Ed25519 keys of
+   (SHA-256) and cryptosuite (`eddsa-jcs-2022`) and adds post-quantum
+   cryptosuites for [[ref: ML-DSA]] keys, so the Ed25519 keys of
    a v1.0 DID remain permitted, and no key rotation is needed to meet the
    algorithm requirements of rule 3 above. Which keys can sign the upgrading
-   entry is defined in the next item. An ML-DSA-65 key can sign the
+   entry is defined in the next item. An ML-DSA key can sign the
    upgrading entry only if the v1.0 `nextKeyHashes` in effect before it
    commits to that key. Otherwise, a [[ref: DID Controller]] moving to
-   ML-DSA-65 keys commits to them in the upgrading entry's `nextKeyHashes`
+   ML-DSA keys commits to them in the upgrading entry's `nextKeyHashes`
    and uses them from the next entry on. v1.0 entries are always signed
    with Ed25519 keys, as v1.0 requires.
 
@@ -331,21 +331,24 @@ described in [Upgrading a DID](#upgrading-a-did).
    proof's key against the body of a `did:key` `id`. See [The `witness`
    Parameter](#the-witness-parameter) and item 7 of [Upgrading from v1.0 to
    v2.0](#upgrading-from-v10-to-v20).
-10. **ML-DSA-65 cryptosuite.** v2.0 permits the post-quantum
-    `mldsa65-jcs-2024` cryptosuite [[spec:di-quantum-resistant]] for log
-    entry proofs and witness proofs, in addition to `eddsa-jcs-2022`, and
-    resolvers **MUST** support both. Each proof's `cryptosuite` must match
-    the type of its signing key. An ML-DSA-65 [[ref: multikey]] is encoded
+10. **ML-DSA cryptosuites.** v2.0 permits the post-quantum
+    `mldsa44-jcs-2024` and `mldsa65-jcs-2024` cryptosuites
+    [[spec:di-quantum-resistant]] for log entry proofs and witness proofs,
+    in addition to `eddsa-jcs-2022`, and resolvers **MUST** support all
+    three. `mldsa87-jcs-2024` is listed as pending: it is not yet defined,
+    and resolvers **MUST** reject it. The parameters table marks each
+    cryptosuite as post-quantum or not. Each proof's `cryptosuite` must match
+    the type of its signing key. An ML-DSA [[ref: multikey]] is encoded
     as base64url with the `u` [[ref: multibase]] prefix, not as
     [[ref: base58btc]], and its `did:key` verification method uses the `#vm`
     fragment (`did:key:u...#vm`), as the [[ref: did:key]] specification
     defines. The [[ref: multikey]] string, as it appears in that `did:key`
     DID, is what is hashed for `nextKeyHashes` and witness
     `id` values and used in the [[ref: SCID]] signing key string. A
-    [[ref: DID Controller]] can use either key type, or both, but once an
-    entry has a post-quantum proof, every later entry must have one, so
-    resolvers track whether one has appeared. See [Authorized
-    Keys](#authorized-keys), the
+    [[ref: DID Controller]] can use any of the permitted key types, or
+    several, but once an entry has a post-quantum proof, every later entry must have one, so
+    resolvers track whether one has appeared. See [Post-Quantum
+    Proofs](#post-quantum-proofs), the
     [parameters](#didwebvh-did-method-parameters), [Proof Verification
     Methods](#proof-verification-methods) and [Post Quantum
     Attacks](#post-quantum-attacks).

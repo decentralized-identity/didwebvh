@@ -163,9 +163,9 @@ and refer to [did:web Security and Privacy Considerations](https://w3c-ccg.githu
 A sufficiently capable quantum computer is expected to be able to calculate
 the private key of an elliptic curve key pair, such as an Ed25519 key used with
 the `eddsa-jcs-2022` cryptosuite, from its public key. An attacker able to do
-so could use any public key it sees to sign an update to the DID. An
-[[ref: ML-DSA]]-65 key, used with the `mldsa65-jcs-2024` cryptosuite, is
-designed to resist such attacks. The exposure described in this section
+so could use any public key it sees to sign an update to the DID.
+[[ref: ML-DSA]] keys, used with the post-quantum cryptosuites permitted by
+v2.0, are designed to resist such attacks. The exposure described in this section
 applies to Ed25519 keys.
 
 `did:webvh` commits, by hash in `nextKeyHashes`, to the keys that can sign
@@ -228,22 +228,22 @@ Some exposure remains:
   update keys published in `updateKeys` and can use them repeatedly, so it does
   not have this protection until it is upgraded to v2.0. v1.0 also permits
   only Ed25519 keys, so a DID has to be upgraded to v2.0 to use
-  ML-DSA-65 keys.
+  ML-DSA keys.
 
 The defence against an attacker able to calculate private keys is to stop
-relying on Ed25519 keys before such an attack is possible. v2.0 permits the
-post-quantum `mldsa65-jcs-2024` cryptosuite, so a DID using v2.0 needs no
+relying on Ed25519 keys before such an attack is possible. v2.0 permits
+post-quantum cryptosuites, so a DID using v2.0 needs no
 `method` upgrade to do so (see [Cryptographic
 Agility](#cryptographic-agility)):
 
 - **Keys that sign entries.** The [[ref: DID Controller]] signs an entry
-  with an ML-DSA-65 key, alone or together with an Ed25519 key, committed in
+  with an ML-DSA key, alone or together with an Ed25519 key, committed in
   the active `nextKeyHashes`. From then on, every entry has to
-  have a post-quantum proof (see [Authorized Keys](#authorized-keys)),
-  signed by an ML-DSA-65 key committed in the active `nextKeyHashes`, so an
-  attacker able to calculate Ed25519 private keys cannot sign an
-  alternative to any later entry, whether those entries are signed with
-  ML-DSA-65 keys alone or with both key types. Without that rule, an
+  have a post-quantum proof (see [Post-Quantum
+  Proofs](#post-quantum-proofs)), signed by an ML-DSA key committed in the
+  active `nextKeyHashes`, so an attacker able to calculate Ed25519 private
+  keys cannot sign an alternative to any later entry, whether those entries
+  are signed with ML-DSA keys alone or with both key types. Without that rule, an
   attacker could replace an entry signed with both key types with one
   signed by its Ed25519 key alone, because `nextKeyHashes` does not fix how
   many proofs, or which of the committed keys, an entry has.
@@ -253,12 +253,18 @@ Agility](#cryptographic-agility)):
   rule can protect them: an attacker that cannot replace one of them can
   replace an earlier one instead. The exception is the DID's first entry,
   which cannot be replaced because its content and signing keys are bound
-  into the [[ref: SCID]]. A DID whose first entry has an ML-DSA-65 proof
+  into the [[ref: SCID]]. A DID whose first entry has an ML-DSA proof
   therefore has no exposed entries, and a [[ref: DID Controller]] creating
   a DID that is to be protected from such attacks includes one.
-- **Witness keys.** [[ref: Witnesses]] use ML-DSA-65 keys, and the
+- **Witness keys.** [[ref: Witnesses]] use ML-DSA keys, and the
   [[ref: DID Controller]] sets a `witness` [[ref: parameter]] that lists the
-  hashes of those keys.
+  hashes of those keys. Witnesses alone do not allow an attacker to extend
+  the genuine log, because each entry also has to be signed by an
+  authorized key, but witnesses using Ed25519 keys do not stop the
+  alternative entries described above. If the `witness` list includes both
+  Ed25519 and ML-DSA witnesses, this protection holds only if the
+  `threshold` cannot be met by the Ed25519 witnesses alone, since an
+  attacker able to calculate their private keys can provide their proofs.
 - **Keys in the DIDDoc.** The [[ref: DID Controller]] uses post-quantum
   verification methods in the [[ref: DIDDoc]]. Which key types the
   [[ref: DIDDoc]] can contain is not limited by this specification.
@@ -283,7 +289,8 @@ verification algorithm in this specification.
 
 **Keys & proofs:** every proof has `type: DataIntegrityProof`, a `cryptosuite`
 permitted by the active `method` that matches the signing key's type
-(`eddsa-jcs-2022` for Ed25519, `mldsa65-jcs-2024` for ML-DSA-65), the
+(`eddsa-jcs-2022` for Ed25519, `mldsa44-jcs-2024` for ML-DSA-44,
+`mldsa65-jcs-2024` for ML-DSA-65), the
 `proofPurpose` required by the active `method`, and a
 `verificationMethod` that is the signing key's [[ref: did:key]] verification
 method, with the [[ref: multikey]] encoding and fragment the
@@ -297,8 +304,8 @@ v2.0 entry; the first entry's proof keys, sorted and space-separated as the
 signed by a distinct key that hashes to a value in the active
 `nextKeyHashes` (or, for an upgrading entry, as defined in [Upgrading from
 v1.0 to v2.0](#upgrading-from-v10-to-v20)); no `nextKeyHashes` set with the
-hash of a key that has signed an entry; once an entry has a post-quantum
-(`mldsa65-jcs-2024`) proof, every later entry has one.
+hash of a key that has signed an entry; once an entry has a proof using a
+post-quantum cryptosuite, every later entry has one.
 
 **Witnesses:** `threshold` is positive integer ≤ count of distinct `witnesses[].id`; all `witnesses[].id` distinct; threshold met by counting verified proofs from distinct witness identifiers, not total proof count; each accepted proof's `versionId` corresponds to an entry in the `did.jsonl` being verified; every `witnesses[].id` in a list set under v2.0 is a key hash; no `verificationHash` in witness proofs; proofs verified using only the [[ref: multikey]] in the `did:key` DID of the `verificationMethod`; a proof counts for a witness only if the hash of that key equals the witness's `id` (or, for a list set under v1.0, the key equals the body of the `did:key` `id`).
 

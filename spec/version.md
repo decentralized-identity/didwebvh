@@ -55,13 +55,18 @@ The following lists the substantive changes in each version of the specification
     an upgrade until it is replaced. See [Proof Verification
     Methods](#proof-verification-methods) and [The `witness`
     Parameter](#the-witness-parameter).
-  - Adds the post-quantum `mldsa65-jcs-2024` [[ref: Data Integrity]]
-    cryptosuite [[spec:di-quantum-resistant]], for [[ref: ML-DSA]]-65 keys,
-    alongside `eddsa-jcs-2022` for Ed25519 keys, for both log entry proofs
-    and witness proofs. Resolvers support both, and a
-    [[ref: DID Controller]] can use either key type, or both. Once an entry
-    has a post-quantum proof, every later entry must have one. See the
-    [parameters](#didwebvh-did-method-parameters), [Proof Verification
+  - Adds the post-quantum `mldsa44-jcs-2024` and `mldsa65-jcs-2024`
+    [[ref: Data Integrity]] cryptosuites [[spec:di-quantum-resistant]], for
+    [[ref: ML-DSA]]-44 and ML-DSA-65 keys, alongside `eddsa-jcs-2022` for
+    Ed25519 keys, for both log entry proofs and witness proofs.
+    `mldsa87-jcs-2024`, for ML-DSA-87 keys, is reserved as pending until it
+    is defined. The permitted cryptosuites are listed in a table that marks
+    each as post-quantum or not. Resolvers support all the cryptosuites
+    that are not pending, and a [[ref: DID Controller]] can use any of the
+    permitted key types, or several. Once an entry has a proof using a
+    post-quantum cryptosuite, every later entry must have one. See the
+    [parameters](#didwebvh-did-method-parameters), [Post-Quantum
+    Proofs](#post-quantum-proofs), [Proof Verification
     Methods](#proof-verification-methods) and [Post Quantum
     Attacks](#post-quantum-attacks).
 
