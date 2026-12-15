@@ -15,6 +15,18 @@ The following lists the substantive changes in each version of the specification
     cryptosuite has to match its key type. See the
     [parameters](#didwebvh-did-method-parameters) and [Key Types and
     Encodings](#key-types-and-encodings).
+  - Follows the [[ref: did:key]] specification for the `verificationMethod`
+    of proofs signed by ML-DSA keys, `did:key:<multikey>#vm`, which does not
+    repeat the large public key in the fragment. The form for Ed25519 keys,
+    `did:key:<multikey>#<multikey>`, is unchanged.
+  - Allows a proof on a log entry after the first to identify a key revealed
+    in an earlier entry's proof by its hash, in a `verificationHash`, which
+    resolvers replace with the `verificationMethod` before verifying the
+    proof. See [Proof Verification Methods](#proof-verification-methods).
+  - Identifies each witness in the `witness` [[ref: parameter]] by the hash of
+    its public key, calculated as for `nextKeyHashes`, not by a `did:key`
+    DID. A witness list set under v1.0 stays in effect after an upgrade until
+    it is replaced. See [The `witness` Parameter](#the-witness-parameter).
   - Notes that, as [[ref: Data Integrity]] has always permitted, a
     [[ref: log entry]] can have more than one proof, such as one Ed25519 and
     one post-quantum proof. See [The DID Log File](#the-did-log-file).

@@ -200,7 +200,9 @@ v1.1](#upgrading-from-v10-to-v11)):
   fixes how many proofs, or which of the authorized keys, an entry has. Once
   post-quantum proofs are required, an ML-DSA key can safely be kept in the active
   `nextKeyHashes` and reused, saving the space of committing to and
-  revealing a new key for every entry.
+  revealing a new key for every entry. After the first proof it signs, later
+  proofs can identify it by its hash (see [Proof Verification
+  Methods](#proof-verification-methods)).
 - **Entries that remain exposed.** The entries up to and including the
   first entry with a post-quantum proof remain exposed to the alternative
   entries described above, because each was authorized by an Ed25519 key
@@ -213,7 +215,7 @@ v1.1](#upgrading-from-v10-to-v11)):
   DID that is to be protected from such attacks does so.
 - **Witness keys.** [[ref: Witnesses]] use ML-DSA keys, and the
   [[ref: DID Controller]] sets a `witness` [[ref: parameter]] that lists
-  their [[ref: did:key]] DIDs. Witnesses alone do not allow an attacker to
+  the hashes of those keys. Witnesses alone do not allow an attacker to
   extend the genuine log, because each entry also has to be signed by an
   authorized key, but witnesses using Ed25519 keys do not stop the
   alternative entries described above. If the `witness` list includes both
@@ -243,10 +245,10 @@ verification algorithm in this specification.
 **SCID & identity:** first entry's `parameters.scid` is the genesis self-hash; every entry's `state.id` parses as a `did:webvh` DID; every entry's `state.id` [[ref: SCID]] equals first entry's `parameters.scid` and [[ref: SCID]] in the DID; requested DID matches at least one entry's `state.id`; `portable: true` only in first entry; [[ref: SCID]] never changes.
 
 **Keys & proofs:** every proof has `type: DataIntegrityProof`, the `cryptosuite`
-and `proofPurpose` required by the active `method`, with the `cryptosuite` matching the signing key's type; first entry signed by exactly the keys in the [[ref: SCID]]'s signing key string (v1.1);
+and `proofPurpose` required by the active `method`, with the `cryptosuite` matching the signing key's type; every proof has either a `verificationMethod` that is the signing key's [[ref: did:key]] verification method, with the fragment defined for the key type, or, only on a log-entry proof after the first entry (v1.1), a `verificationHash` matching a key revealed in an earlier entry's proof, restored to its `verificationMethod` before verification; first entry signed by exactly the keys in the [[ref: SCID]]'s signing key string (v1.1);
 every later key hashes to a value in the active `nextKeyHashes` (carried forward when omitted); no `nextKeyHashes` set in or after an entry contains the hash of a used key; no `updateKeys` under v1.1; once any entry has a post-quantum proof, every later entry has one.
 
-**Witnesses:** `threshold` is positive integer ≤ count of distinct `witnesses[].id`; all `witnesses[].id` distinct; threshold met by counting verified proofs from distinct witness identifiers, not total proof count; each accepted proof's `versionId` corresponds to an entry in the `did.jsonl` being verified; proofs verified with key from the `did:key` body; `did:key` DID URL in proofs references the same key material in body and fragment (multibase values byte-equal).
+**Witnesses:** `threshold` is positive integer ≤ count of distinct `witnesses[].id`; all `witnesses[].id` distinct; threshold met by counting verified proofs from distinct witness identifiers, not total proof count; each accepted proof's `versionId` corresponds to an entry in the `did.jsonl` being verified; proofs verified with key from the `did:key` body; the fragment of the `did:key` DID URL in proofs is the one defined for the key type (byte-equal to the body for Ed25519, `vm` for ML-DSA); no `verificationHash` in witness proofs; every `witnesses[].id` in a list set under v1.1 is a key hash; a proof counts for a witness only if the hash of its key equals the witness's `id` (or, for a list set under v1.0, the key equals the body of the `did:key` `id`).
 
 **Failure modes:** unknown parameter values, malformed `witness`, hash algorithm mismatch, and cryptosuite mismatch all **MUST** fail resolution — never silently coerced.
 

@@ -79,9 +79,13 @@ requiring no registry, ledger, or network interaction to resolve. It is valued
 for its simplicity and self-contained nature, making it well-suited for
 ephemeral, offline, or peer-to-peer use cases. However, `did:key` DIDs are
 inherently static — they cannot be updated or rotated — which limits their use
-in long-lived or high-assurance contexts. `did:key` is commonly used in
-`did:webvh` implementations for keys such as [[ref: witness]] keys, where its simplicity and cryptographic
-self-sufficiency are advantageous.
+in long-lived or high-assurance contexts. In `did:webvh`, the `verificationMethod` of a proof on a
+[[ref: log entry]] or a [[ref: witness]] proof is the `did:key` verification
+method of the signing key, as defined in [Proof Verification
+Methods](#proof-verification-methods). In v1.0, `did:key` DIDs also identify
+[[ref: witnesses]]; in v1.1, witnesses are identified by the hash of their
+key, and `did:key` DIDs remain witness identifiers only in witness lists set
+in v1.0 [[ref: log entries]], which can stay active after a DID is upgraded.
 
 [[def: Entry Hash, entryHash, entry hashes]]
 
@@ -166,6 +170,14 @@ in this specification as permitted.
 issuer has generated the DID, and how the resolver must process the DID [[ref: Log entries]]. The use of parameters allows for the controlled evolution of
 `did:webvh` log handling, such as evolving the set of permitted hash algorithms or
 cryptosuites. This enables support for very long lasting identifiers -- decades.
+
+[[def: revealed key, revealed keys]]
+
+~ A key identified by the `verificationMethod` of a proof on a
+[[ref: log entry]] that is earlier in the [[ref: DID Log]]. A later proof
+signed by a revealed key can identify it by its hash, in a
+`verificationHash`, instead of repeating the key. See [Proof Verification
+Methods](#proof-verification-methods).
 
 [[def: self-certifying identifier, self-certifying identifiers, SCID, SCIDs]]
 
