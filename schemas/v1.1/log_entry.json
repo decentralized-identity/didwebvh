@@ -79,9 +79,11 @@
                                 "type": "object",
                                 "properties": {
                                     "id": {
-                                        "type": "string"
+                                        "type": "string",
+                                        "pattern": "^[1-9A-HJ-NP-Za-km-z]+$"
                                     }
-                                }
+                                },
+                                "required": ["id"]
                             },
                             "minItems": 1,
                             "uniqueItems": true
@@ -255,6 +257,10 @@
                 "verificationMethod": {
                     "type": "string"
                 },
+                "verificationHash": {
+                    "type": "string",
+                    "pattern": "^[1-9A-HJ-NP-Za-km-z]+$"
+                },
                 "created": {
                     "type": "string",
                     "format": "date-time"
@@ -267,42 +273,55 @@
             "required": [
                 "type",
                 "cryptosuite",
-                "verificationMethod",
                 "proofPurpose",
                 "proofValue"
             ],
-            "oneOf": [
+            "allOf": [
                 {
-                    "properties": {
-                        "cryptosuite": { "const": "eddsa-jcs-2022" },
-                        "verificationMethod": {
-                            "pattern": "^did:key:z6Mk[1-9A-HJ-NP-Za-km-z]+#z6Mk[1-9A-HJ-NP-Za-km-z]+$"
+                    "oneOf": [
+                        {
+                            "required": ["verificationMethod"]
+                        },
+                        {
+                            "required": ["verificationHash"]
                         }
-                    }
+                    ]
                 },
                 {
-                    "properties": {
-                        "cryptosuite": { "const": "mldsa44-jcs-2024" },
-                        "verificationMethod": {
-                            "pattern": "^did:key:ukC[A-Za-z0-9_-]{1750}#vm$"
+                    "oneOf": [
+                        {
+                            "properties": {
+                                "cryptosuite": { "const": "eddsa-jcs-2022" },
+                                "verificationMethod": {
+                                    "pattern": "^did:key:z6Mk[1-9A-HJ-NP-Za-km-z]+#z6Mk[1-9A-HJ-NP-Za-km-z]+$"
+                                }
+                            }
+                        },
+                        {
+                            "properties": {
+                                "cryptosuite": { "const": "mldsa44-jcs-2024" },
+                                "verificationMethod": {
+                                    "pattern": "^did:key:ukC[A-Za-z0-9_-]{1750}#vm$"
+                                }
+                            }
+                        },
+                        {
+                            "properties": {
+                                "cryptosuite": { "const": "mldsa65-jcs-2024" },
+                                "verificationMethod": {
+                                    "pattern": "^did:key:ukS[A-Za-z0-9_-]{2604}#vm$"
+                                }
+                            }
+                        },
+                        {
+                            "properties": {
+                                "cryptosuite": { "const": "mldsa87-jcs-2024" },
+                                "verificationMethod": {
+                                    "pattern": "^did:key:uki[A-Za-z0-9_-]{3457}#vm$"
+                                }
+                            }
                         }
-                    }
-                },
-                {
-                    "properties": {
-                        "cryptosuite": { "const": "mldsa65-jcs-2024" },
-                        "verificationMethod": {
-                            "pattern": "^did:key:ukS[A-Za-z0-9_-]{2604}#vm$"
-                        }
-                    }
-                },
-                {
-                    "properties": {
-                        "cryptosuite": { "const": "mldsa87-jcs-2024" },
-                        "verificationMethod": {
-                            "pattern": "^did:key:uki[A-Za-z0-9_-]{3457}#vm$"
-                        }
-                    }
+                    ]
                 }
             ]
         }

@@ -133,16 +133,33 @@ remains a v1.0 DID, if either of the following applies:
    proof is the signing key's [[ref: did:key]] verification method, so
    nothing changes for Ed25519 keys. For ML-DSA keys, the fragment is `vm`
    (`did:key:<multikey>#vm`), as defined by the [[ref: did:key]]
-   specification. See [Proof Verification
-   Methods](#proof-verification-methods).
+   specification. From the upgrading entry on, a log entry proof can instead
+   identify a key revealed in an earlier entry's proof, including a v1.0
+   entry's, by its hash, in a `verificationHash`. See [Proof Verification
+   Methods](#proof-verification-methods). Using `verificationHash` is
+   optional.
 
-6. **Witnesses.** A `witness` [[ref: parameter]] set under v1.0 remains
-   valid after the upgrade. Under v1.1, a [[ref: witness]] `id` can be the
-   [[ref: did:key]] DID of an ML-DSA key, and a witness proof can use an
-   ML-DSA cryptosuite. To have [[ref: witnesses]] use ML-DSA keys, the
-   [[ref: DID Controller]] sets a new `witness` [[ref: parameter]] listing
-   them, in the upgrading entry or a later one. The rules for witness lists,
-   thresholds and the witness proofs file are unchanged.
+6. **Witnesses.** In v1.0, each witness `id` in the `witness`
+   [[ref: parameter]] is a `did:key` DID. In v1.1, each witness `id` is the
+   hash of the witness's public key, which keeps large post-quantum keys out
+   of the [[ref: parameters]], and the witness's key can be an ML-DSA key. See
+   [The `witness` Parameter](#the-witness-parameter).
+   - A [[ref: DID Controller]] does not have to change its witnesses to
+     upgrade. A `witness` [[ref: parameter]] set in a v1.0 entry remains in
+     effect after the upgrade, with its `did:key` `id` values, until a later
+     entry replaces it. Witness proofs on the upgrading entry and later
+     entries are verified under v1.1, and a proof is attributed to a witness in
+     such a list when its key equals the [[ref: multikey]] in the body of the
+     witness's `did:key` DID.
+   - A `witness` [[ref: parameter]] set in the upgrading entry or any later
+     entry **MUST** use key hashes. As for any change to the witness list,
+     the new list takes effect after that entry is published. To have
+     [[ref: witnesses]] use ML-DSA keys, the [[ref: DID Controller]] sets a
+     new list with the hashes of those keys.
+   - Witness proofs on v1.0 entries keep the v1.0 form and are verified as
+     defined in [[spec:didwebvh-v1.0]]. A witness proof on a v1.1 entry implies
+     approval of the earlier entries, including v1.0 entries, as in v1.0.
+   - The rules for thresholds and the witness proofs file are unchanged.
 
 7. **Log entry schema.** [[ref: Log entries]] from the upgrading entry
    onward can be validated against the v1.1 [log entry
@@ -175,12 +192,21 @@ addition to the v1.0 processing rules, it:
    and witness proofs, and checks that each proof's `cryptosuite` matches
    the type of its signing key.
 7. Decodes base64url (`u` prefix) [[ref: multikeys]] for ML-DSA keys,
-   including in [[ref: did:key]] DIDs used as witness `id`s and in proof
-   `verificationMethod`s, as defined in [Key Types and
+   including in the [[ref: did:key]] DIDs in proof `verificationMethod`s, as defined in [Key Types and
    Encodings](#key-types-and-encodings), and checks that the fragment of
    each `verificationMethod` is the one defined for the key type: `vm` for
-   ML-DSA keys, and the repeated [[ref: multikey]] for Ed25519 keys. See
-   [Proof Verification Methods](#proof-verification-methods).
-8. Tracks whether any entry has had a post-quantum proof, and from then on
-   rejects an entry without one, as defined in [Post-Quantum
-   Proofs](#post-quantum-proofs).
+   ML-DSA keys, and the repeated [[ref: multikey]] for Ed25519 keys.
+8. Tracks [[ref: revealed keys]], including those revealed in v1.0 entries,
+   and, for a log entry proof under `did:webvh:1.1` that has a
+   `verificationHash`, restores the proof's `verificationMethod` before
+   verifying it, as defined in [Proof Verification
+   Methods](#proof-verification-methods). It rejects a `verificationHash` on
+   the first entry or in a witness proof.
+9. Requires each witness `id` in a `witness` [[ref: parameter]] set under
+   `did:webvh:1.1` to be a key hash, and counts a witness proof for a witness
+   when the hash of the proof's key equals the `id`. For a list set in a v1.0
+   entry that is still active, it matches the key against the body of the
+   `did:key` `id`. See [The `witness` Parameter](#the-witness-parameter).
+10. Tracks whether any entry has had a post-quantum proof, and from then on
+    rejects an entry without one, as defined in [Post-Quantum
+    Proofs](#post-quantum-proofs).

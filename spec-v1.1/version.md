@@ -19,8 +19,15 @@ The following lists the substantive changes in each version of the specification
   - Follows the [[ref: did:key]] specification for the `verificationMethod`
     of proofs signed by ML-DSA keys, `did:key:<multikey>#vm`, which does not
     repeat the large public key in the fragment. The form for Ed25519 keys,
-    `did:key:<multikey>#<multikey>`, is unchanged. See [Proof Verification
-    Methods](#proof-verification-methods).
+    `did:key:<multikey>#<multikey>`, is unchanged.
+  - Allows a proof on a log entry after the first to identify a key revealed
+    in an earlier entry's proof by its hash, in a `verificationHash`, which
+    resolvers replace with the `verificationMethod` before verifying the
+    proof. See [Proof Verification Methods](#proof-verification-methods).
+  - Identifies each witness in the `witness` [[ref: parameter]] by the hash of
+    its public key, calculated as for `nextKeyHashes`, not by a `did:key`
+    DID. A witness list set under v1.0 stays in effect after an upgrade until
+    it is replaced. See [The `witness` Parameter](#the-witness-parameter).
   - Requires resolvers to accept a `did.jsonl` file of up to 20 MiB and a
     `did-witness.json` file of up to 1 MiB, measured before compression, in
     place of a suggested 5 MiB cap, to allow for post-quantum proofs.
