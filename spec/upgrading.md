@@ -117,3 +117,15 @@ are listed in the [Version Changelog](#didwebvh-version-changelog).
 5. **Log entry schema.** [[ref: Log entries]] from the upgrading entry
    onward can be validated against the v2.0 [log entry
    schema](https://raw.githubusercontent.com/decentralized-identity/didwebvh/refs/heads/main/schemas/v2.0/log_entry.json).
+
+6. **IP addresses.** v1.0 does not permit an IP address in a DID. v2.0 permits
+   a public IPv4 or IPv6 address in place of the domain name, provided the web
+   server has a TLS certificate issued for that IP address, as defined in
+   [IP Addresses](#ip-addresses).
+   - A DID that uses a domain name is not affected.
+   - A DID that has `portable` set to `true` can be moved from a domain name to
+     an IP address, following [DID Portability](#did-portability), in the
+     upgrading entry or a later one. Every [[ref: log entry]] whose `state.id`
+     contains an IP address **MUST** have a `method` of `did:webvh:2.0` or
+     later active.
+   - Resolvers that support only v1.0 reject a DID that contains an IP address.
