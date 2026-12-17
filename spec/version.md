@@ -9,6 +9,9 @@ The following lists the substantive changes in each version of the specification
   - Adds the [Upgrading a DID](#upgrading-a-did) section, defining the
     general process for upgrading a DID to a later version of this
     specification and the specific changes for upgrading from v1.0 to v2.0.
+    [Changes from v1.0 to v2.0 for
+    Implementers](#changes-from-v10-to-v20-for-implementers) summarizes what
+    a v1.0 implementation needs to change to support v2.0.
   - Removes the implicit `#files` and `#whois` services. Resolvers no longer
     add services to the resolved [[ref: DIDDoc]], and DID URL paths are
     dereferenced only through `PathHandler`-typed services in the
@@ -20,6 +23,44 @@ The following lists the substantive changes in each version of the specification
     [DID-to-HTTPS Transformation](#the-did-to-https-transformation), and defines
     the [case sensitivity and normalization](#case-sensitivity-and-normalization)
     of the method-specific identifier as required by DID Core Section 8.1.
+  - Changes key authorization. `updateKeys` is no longer used. The keys
+    that sign the first entry are instead bound into the [[ref: SCID]]: the
+    `versionId` input to the [[ref: SCID]] is their [[ref: multikeys]],
+    sorted and separated by spaces, and the first entry has one proof from
+    each of them. `nextKeyHashes` is required in the first entry and
+    carries forward when a later entry omits it: every proof on a later
+    entry is signed by a key whose hash is in the active `nextKeyHashes`,
+    and such a key can sign any number of entries. Once a key has signed an
+    entry, its hash cannot appear in a `nextKeyHashes` set afterwards, so
+    setting a new list retires the keys that have signed. An entry with no
+    post-quantum proof **SHOULD** set a new `nextKeyHashes`. An entry can
+    have more than one proof, such as for hybrid signatures.
+    Setting `nextKeyHashes` to `[]` now stops further
+    updates, where in v1.0 it turned off the commitment to next keys.
+    [Upgrading from v1.0 to v2.0](#upgrading-from-v10-to-v20) defines which
+    keys sign the entry that upgrades a DID, with and without
+    `nextKeyHashes` in use under v1.0.
+  - Changes how proofs identify their signing key and how witnesses are
+    identified. The `verificationMethod` of log entry proofs and
+    [[ref: witness]] proofs is the signing key's [[ref: did:key]]
+    verification method, exactly as the [[ref: did:key]] specification
+    defines it for the key type, such as `did:key:<multikey>#vm` for
+    ML-DSA keys, rather than repeating a large post-quantum key in the
+    fragment. A proof on a log entry after the first can instead identify
+    a key revealed in an earlier entry's proof by its hash, in a
+    `verificationHash`, which resolvers replace with the
+    `verificationMethod` before verifying the proof. Each witness `id` is the
+    hash of the witness's public key, calculated as for `nextKeyHashes`,
+    not a `did:key` DID. A witness list set under v1.0 stays in effect after
+    an upgrade until it is replaced. See [Proof Verification
+    Methods](#proof-verification-methods) and [The `witness`
+    Parameter](#the-witness-parameter).
+  - Adds the optional `heartbeat` [[ref: parameter]], an [[spec:ISO8601]]
+    [duration](https://www.rfc-editor.org/rfc/rfc3339#appendix-A). Once set, it cannot be changed or turned off, and the
+    [[ref: DID Controller]] has to publish a valid new [[ref: log entry]] with a
+    `versionTime` within each heartbeat period. Otherwise the DID is deactivated as of the
+    deadline that was missed, and resolvers **MUST NOT** serve cached results past
+    it. See [Heartbeat](#heartbeat).
 
 - Version 1.0
   - Adds clarifications about the handling of default values for unspecified parameters when introduced, and defines that `null` should **NOT** be used for parameters, to ensure that the parameter data types are always retained.
