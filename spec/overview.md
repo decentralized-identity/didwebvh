@@ -67,10 +67,14 @@ The following is a `tl;dr` summary of how `did:webvh` works:
     2. `versionTime` -- as asserted by the [[ref: DID Controller]].
     3. `parameters` -- a set of [[ref: parameters]] that impact the processing of the current and
       future [[ref: log entries]].
-        - Example [[ref: parameters]] are the version of the `did:webvh` specification and
-        hash algorithm being used, as well as the [[ref: SCID]] and update key(s).
-    4. `state` -- the new version of the [[ref: DIDDoc]].
-    5. A [[ref: Data Integrity]] (DI) proof across the entry, signed by a [[ref: DID Controller]]-authorized key to update the [[ref: DIDDoc]].
+        - Example [[ref: parameters]] are the version of the `did:webvh` specification
+        being used, the [[ref: SCID]], the keys that sign the
+        first entry, and the hashes of the keys that can sign the next
+        entry.
+    4. `state` -- the new version of the [[ref: DIDDoc]]. It is required in the
+       first entry. A later entry that does not change the [[ref: DIDDoc]] can
+       leave it out, and the currently active [[ref: DIDDoc]] remains in effect.
+    5. One or more [[ref: Data Integrity]] (DI) proofs across the entry, each signed by a key the [[ref: DID Controller]] has authorized to sign the entry.
     6. If the [[ref: DID Controller]] enables support for DID [[ref: witnesses]], an
        extra file (`did-witness.json`) in the same web location contains [[ref: Data Integrity]] proofs from witnesses for [[ref: DID Log entries]].
 4. In generating the first version of the [[ref: DIDDoc]], the [[ref: DID Controller]] calculates the [[ref: SCID]] for the DID from the first [[ref: log entry]] (which includes the [[ref: DIDDoc]]). This is done by using the
