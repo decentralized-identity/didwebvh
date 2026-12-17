@@ -95,7 +95,8 @@ remains a v1.0 DID, if any of the following applies:
      `nextKeyHashes: []` stops all further updates, permanently. A
      [[ref: DID Controller]] **MUST NOT** set `nextKeyHashes` to `[]` in the
      upgrading entry, or in any later entry, unless it intends to stop
-     updates to the DID.
+     updates to the DID. This does not apply to an upgrading entry when the
+     `nextKeyHashes` in effect before it is empty, as described next.
    - **`nextKeyHashes` empty under v1.0.** If the `nextKeyHashes` in
      effect before the upgrading entry is empty, every proof on the
      upgrading entry **MUST** be signed by a key in the `updateKeys` in
@@ -103,7 +104,9 @@ remains a v1.0 DID, if any of the following applies:
      `updateKeys` plays the role that the keys bound into the [[ref: SCID]]
      play for the first entry of a v2.0 DID. If it is `[]`, no entry can
      follow it, and the DID cannot be upgraded. The upgrading entry **MUST**
-     set `nextKeyHashes` to a non-empty value; otherwise no key is
+     set `nextKeyHashes` to a non-empty value. A resolver **MUST** reject an
+     upgrading entry that omits `nextKeyHashes` or sets it to `[]`: the v1.0
+     `[]` does not carry forward into v2.0, where it would leave no key
      authorized to sign a later entry.
    - **`nextKeyHashes` non-empty under v1.0.** If the `nextKeyHashes` in
      effect before the upgrading entry is non-empty, every proof on the

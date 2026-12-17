@@ -68,9 +68,8 @@ The following is a `tl;dr` summary of how `did:webvh` works:
     3. `parameters` -- a set of [[ref: parameters]] that impact the processing of the current and
       future [[ref: log entries]].
         - Example [[ref: parameters]] are the version of the `did:webvh` specification
-        being used, the [[ref: SCID]], the keys that sign the
-        first entry, and the hashes of the keys that can sign the next
-        entry.
+        being used, the [[ref: SCID]], and the hashes of the keys that can
+        sign later entries.
     4. `state` -- the new version of the [[ref: DIDDoc]].
     5. One or more [[ref: Data Integrity]] (DI) proofs across the entry, each signed by a key the [[ref: DID Controller]] has authorized to sign the entry.
     6. If the [[ref: DID Controller]] enables support for DID [[ref: witnesses]], an

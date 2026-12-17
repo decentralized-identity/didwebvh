@@ -21,9 +21,10 @@ limitations as a long-lasting DID. `did:webvh` features include:
   update the DID.
 - Committed next keys: the DID commits to the hashes of the only keys
   allowed to sign later updates, and setting a new list permanently retires
-  the keys that have signed (a technique known as key pre-rotation). This
-  prevents the loss of control of a DID in cases where an active private key
-  is compromised.
+  the keys that have signed (a technique known as key pre-rotation). When
+  the DID Controller sets a new list in every update, a compromised private
+  key of a key that has already signed cannot be used to take control of
+  the DID.
 - A compact [[ref: DID Log]], even with large post-quantum keys: keys that
   can sign updates and [[ref: witness]] keys are identified in the
   [[ref: parameters]] by their hashes rather than listed in full, and a key

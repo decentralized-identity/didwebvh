@@ -2,12 +2,11 @@
 
 [[def: base58btc]]
 
-~ Applies [[spec:draft-msporny-base58-03]] to convert
-data to a `base58` encoding. Used in `did:webvh` for encoding hashes for [[ref: SCIDs]] and [[ref: entry hashes]].
-`did:webvh` uses the plain base58btc encoding, without a [[ref: multibase]]
-prefix, for [[ref: SCIDs]], [[ref: entry hashes]] and `nextKeyHashes`
-values: for example, a SHA-256 [[ref: multihash]] encodes to a string
-beginning `Qm`, not `zQm`.
+~ Applies [[spec:draft-msporny-base58-03]] to convert data to a `base58`
+encoding. `did:webvh` uses it, without a [[ref: multibase]] prefix, to encode
+[[ref: SCIDs]], [[ref: entry hashes]], and the key hashes in `nextKeyHashes`,
+witness `id` values and `verificationHash` values. A SHA-256
+[[ref: multihash]] therefore encodes to a string beginning `Qm`, not `zQm`.
 
 [[def: Data Integrity]]
 

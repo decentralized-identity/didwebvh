@@ -651,7 +651,7 @@ For each entry:
       1. Parse the top-level `id` of `state` as a `did:webvh` DID per the [Method-Specific Identifier](#method-specific-identifier) ABNF; if parsing fails, resolution **MUST** terminate.
       2. The SCID segment of `state.id` **MUST** be byte-for-byte identical to the `scid` value in the DID and the first entry's `parameters.scid`. This check **MUST** apply to **every** entry's `state.id`, not just the first. A mismatch **MUST** terminate resolution.
       3. If the DID being resolved matches exactly the value of `state.id` in the current [[ref: DIDDoc]] entry, increment `didIdMatchCount` by `1`.
-7. Verify the keys that signed the entry. The first entry **MUST** include a `parameters.nextKeyHashes` property, and an entry **MUST NOT** include `parameters.updateKeys`; otherwise, resolution **MUST** terminate. For every entry after the first, other than an entry that upgrades a DID from v1.0, each key that signed one of the entry's proofs (step 2) **MUST** be authorized as defined in [Authorized Keys](#authorized-keys): its hash, computed per [Next Key Hash Generation and Verification](#next-key-hash-generation-and-verification), **MUST** appear in the active `nextKeyHashes` before the entry. Each key that signed one of the proofs of an entry that upgrades a DID from v1.0 **MUST** be authorized as defined in [Upgrading from v1.0 to v2.0](#upgrading-from-v10-to-v20). If the entry sets `nextKeyHashes`, the new list **MUST NOT** contain the hash of a [[ref: used key]], including a key that signed the entry. If any of these checks fails, resolution **MUST** terminate.
+7. Verify the keys that signed the entry. The first entry **MUST** include a `parameters.nextKeyHashes` property, and an entry processed under v2.0 **MUST NOT** include `parameters.updateKeys`; otherwise, resolution **MUST** terminate. For every entry after the first, other than an entry that upgrades a DID from v1.0, each key that signed one of the entry's proofs (step 2) **MUST** be authorized as defined in [Authorized Keys](#authorized-keys): its hash, computed per [Next Key Hash Generation and Verification](#next-key-hash-generation-and-verification), **MUST** appear in the active `nextKeyHashes` before the entry. Each key that signed one of the proofs of an entry that upgrades a DID from v1.0 **MUST** be authorized as defined in [Upgrading from v1.0 to v2.0](#upgrading-from-v10-to-v20). If the entry sets `nextKeyHashes`, the new list **MUST NOT** contain the hash of a [[ref: used key]], including a key that signed the entry. If any of these checks fails, resolution **MUST** terminate.
 8. As each [[ref: log entry]] is processed and verified, collect the following information
    about each version:
       1. The [[ref: DIDDoc]].
@@ -855,7 +855,8 @@ Deactivating a DID allows a [[ref: DID Controller]] to signal that the DID is no
 
 To deactivate a `did:webvh` DID per the [[spec:DID-CORE]] specification, the [[ref: DID Controller]] **MUST** add to the [[ref: DID log entry]] [[ref: parameters]] the property name and value `"deactivated": true`. Once done, a resolver **MUST NOT** return the [[ref: DIDDoc]] and **MUST** include `"deactivated": true` in the DID Resolution Metadata. Because no entry can follow the deactivating entry, there is no need to also remove the authorized keys when deactivating.
 
-A concern with using the [[spec: DID-CORE]] approach to deactivation is the resolver requirement that the [[ref: DIDDoc]] not be returned for a deactivated DID. A [[ref: DID Controller]] might want the final [[ref: DIDDoc]] to continue to be resolved, while also signaling that the DID is no longer being updated. In the future, a DID Resolution query parameter (`returnDeactivatedDidDocument=true`) has been proposed to be added to the [[spec: DID-RESOLUTION]] specification to allow a client to request the [[ref: DIDDoc]] of a deactivated DID. However, even if that parameter is adopted, it places the burden on the resolver client to decide whether and how to use it. An alternative that a `did:webvh` [[ref: DID Controller]] could use is to signal that a DID is no longer being updated by setting the `nextKeyHashes` array to empty (`[]`), as discussed above, and not setting the `deactivated` [[ref: parameter]] to `true`. The result is that the final [[ref: DIDDoc]] continues to be returned by default, and no further entry can be signed: a resolver treats any entry after it as invalid, as defined in [Authorized Keys](#authorized-keys), just as it does any entry after a deactivating entry.
+A concern with using the [[spec: DID-CORE]] approach to deactivation is the resolver requirement that the [[ref: DIDDoc]] not be returned for a deactivated DID. A [[ref: DID Controller]] might want the final [[ref: DIDDoc]] to continue to be resolved, while also signaling that the DID is no longer being updated. In the future, a DID Resolution query parameter (`returnDeactivatedDidDocument=true`) has been proposed to be added to the [[spec: DID-RESOLUTION]] specification to allow a client to request the [[ref: DIDDoc]] of a deactivated DID. However, even if that parameter is adopted, it places the burden on the resolver client to decide whether and how to use it. An alternative that a `did:webvh` [[ref: DID Controller]] could use is to signal that a DID is no longer being updated by setting the `nextKeyHashes` array to empty (`[]`), as described in the
+`nextKeyHashes` [[ref: parameter]] definition in [Parameters](#didwebvh-did-method-parameters), and not setting the `deactivated` [[ref: parameter]] to `true`. The result is that the final [[ref: DIDDoc]] continues to be returned by default, and no further entry can be signed: a resolver treats any entry after it as invalid, as defined in [Authorized Keys](#authorized-keys), just as it does any entry after a deactivating entry.
 
 To resolve a prior version of a deactivated `did:webvh` DID, a client can use the appropriate DID Resolution query [[ref: parameters]] `versionId`, `versionTime`, or the did:webvh-specific `versionNumber` (as described in the Read (Resolve) section of this specification). When such a DID is resolved in this way, the DID Resolution Metadata **MUST** include the property name and value `"deactivated": true`.
 
@@ -923,7 +924,7 @@ The following lists the [[ref: parameters]], their data types, and enumerated va
   - This property **MUST** appear in the first [[ref: log entry]].
   - If not set in a later [[ref: log entry]], the most recent prior value remains in effect, and a key whose hash is in it can sign any number of entries. A value set in an entry takes effect for the entries after it.
   - A value set in an entry **MUST NOT** contain the hash of a [[ref: used key]], including a key that signs that entry. A [[ref: DID Controller]] that wants to keep using a key therefore omits `nextKeyHashes`; any new list contains only hashes of keys that have not signed an entry.
-  - An entry that has no proof using a post-quantum cryptosuite **SHOULD** set a new `nextKeyHashes`, so that the key revealed in its proof cannot sign a later entry. A quantum computer is expected to be able to calculate the private key of such a key, such as an Ed25519 key, from its public key; a post-quantum key can safely sign many entries. The cryptosuites permitted by v2.0 are not post-quantum, so under v2.0 every entry **SHOULD** set a new `nextKeyHashes`. See [Post Quantum Attacks](#post-quantum-attacks).
+  - An entry that has no proof using a post-quantum cryptosuite **SHOULD** set a new `nextKeyHashes`, so that the key revealed in its proof cannot sign a later entry. A quantum computer is expected to be able to calculate the private key of such a key, such as an Ed25519 key, from its public key; a post-quantum key is not exposed to that attack, and can sign many entries. A key that keeps signing remains exposed to the theft of its private key, as described in [Residual Risks](#residual-risks). The cryptosuites permitted by v2.0 are not post-quantum, so under v2.0 every entry **SHOULD** set a new `nextKeyHashes`. See [Post Quantum Attacks](#post-quantum-attacks).
   - The process for generating the hashes and additional details for their use are defined in the [Next Key Hash Generation and Verification](#next-key-hash-generation-and-verification) section of this specification.
   - A [[ref: DID Controller]] **MAY** include hashes that are never used to sign an entry. Unused hashes are ignored.
   - The value **MAY** be an empty array (`[]`) to stop further updates without deactivating the DID, as no key is then authorized to sign a later entry. This differs from v1.0, where `nextKeyHashes: []` turns off the commitment to next keys and updates continue with `updateKeys`; in v2.0, an empty `nextKeyHashes` cannot be used for that purpose. Any [[ref: log entry]] after one whose `nextKeyHashes` is `[]` **MUST** be rejected, as defined in [Authorized Keys](#authorized-keys). See the [deactivate](#deactivate-revoke) section of this specification for more details.
@@ -1343,7 +1344,7 @@ from v1.0 to v2.0](#upgrading-from-v10-to-v20).
 **Why `verificationHash`.** Post-quantum public keys are large — an ML-DSA-44
 public key is 1,312 bytes, or about 1,750 characters as a [[ref: multikey]] —
 and, unlike a key that can be broken by a quantum computer, a post-quantum
-key can safely sign many entries while its hash remains in the active
+key is not exposed to that attack, and can sign many entries while its hash remains in the active
 `nextKeyHashes`. Repeating such a key in the proof of every entry it signs
 would add significant size to the [[ref: DID Log]]. With
 `verificationHash`, the key appears in the log once, in the first proof it
@@ -1426,8 +1427,11 @@ authorization key.
       prefixed with a hash algorithm identifier and the hash size.
    3. `<hash algorithm>` is the hash algorithm used by the [[ref: DID Controller]].
       The hash algorithm **MUST** be one listed in the
-      [parameters](#didwebvh-did-method-parameters) defined by the version of the
-      `did:webvh` specification being used by the [[ref: DID Controller]].
+      [parameters](#didwebvh-did-method-parameters) for the version of this
+      specification in effect for the [[ref: log entry]] that sets the
+      `nextKeyHashes`. The [[ref: multihash]] identifies the algorithm, so a
+      list remains usable after a later entry changes the version, even if
+      the new version no longer lists that algorithm.
    4. `base58btc` is an implementation of the [[ref: base58btc]] function.
       Its output is the plain base58btc encoding of its input, without a
       [[ref: multibase]] prefix.
@@ -1452,14 +1456,16 @@ When processing a [[ref: DID log entry]], a `did:webvh` resolver **MUST**:
    [[ref: parameters]].
 2. For an entry other than the first, for each key that signed one of the
    entry's proofs, calculate the hash of the key's [[ref: multikey]], as
-   defined in step 3 above, using a hash algorithm listed in the
-   [parameters](#didwebvh-did-method-parameters) for the version of this
-   specification in effect, and confirm that the hash is in the active
+   defined in step 3 above, using the hash algorithm identified by the
+   [[ref: multihash]] of each hash it is compared with, and confirm that the hash is in the active
    `nextKeyHashes` before the entry (or, for an entry that upgrades a DID
    from v1.0, as defined in [Upgrading from v1.0 to
    v2.0](#upgrading-from-v10-to-v20)).
-3. If the entry sets `nextKeyHashes`, confirm that no hash in it is the hash
-   of a [[ref: used key]], including the keys that signed the entry.
+3. If the entry sets `nextKeyHashes`, confirm that each hash in it uses a
+   hash algorithm listed in the [parameters](#didwebvh-did-method-parameters)
+   for the version of this specification in effect for the entry, and that
+   no hash in it is the hash of a [[ref: used key]], including the keys that
+   signed the entry.
 
 If any of these checks fails, terminate the resolution process with an error.
 
