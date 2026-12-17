@@ -21,12 +21,18 @@ Implementations of `did:webvh` **MUST** mitigate the following classes of attack
 
 - **Denial of Service (DoS) and amplification** — A malicious or compromised DID
   Log server could attempt to exhaust resolver resources by serving
-  pathologically large log files, or by holding a connection open and streaming
-  log entries indefinitely. This risk is most acute for resolvers that encounter
+  pathologically large log or witness proof files, or by holding a connection
+  open and streaming log entries indefinitely. This risk is most acute for resolvers that encounter
   previously-unseen DIDs on behalf of their clients — for example, a service
   that performs DID resolution in onboarding new users. In such cases an
   attacker need only find a service that will pass their DID through to a
   resolver on their behalf.
+
+  - The [witness proof count limit](#verifying-witness-proofs-during-resolution)
+    bounds the number of proofs eligible for verification for each published
+    version when the file passes the limit. It does not bound the number of log
+    entries, the size of individual proofs, or the bytes downloaded and parsed
+    before the limit can be checked.
 
   - The one second `versionTime` monotonicity requirement provides a natural constraint on log length — a log file with implausibly rapid `versionTime` progression is likely malformed and resolvers are advised to reject it. However this does not fully prevent the attack, as a patient attacker can pace log entry generation to match valid `versionTime` increments.
 
@@ -183,7 +189,7 @@ and `proofPurpose` required by the active `method`; `verificationMethod` key in
 active `updateKeys`; under pre-rotation, `updateKeys` explicit in every entry
 and every key hashes to a value in previous `nextKeyHashes`.
 
-**Witnesses:** `threshold` is positive integer ≤ count of distinct `witnesses[].id`; all `witnesses[].id` distinct; threshold met by counting verified proofs from distinct witness identifiers, not total proof count; each accepted proof's `versionId` corresponds to an entry in the `did.jsonl` being verified; proofs verified with key from the `did:key` body; `did:key` DID URL in proofs references the same key material in body and fragment (multibase values byte-equal).
+**Witnesses:** `threshold` is positive integer ≤ count of distinct `witnesses[].id`; all `witnesses[].id` distinct; proof occurrences for each published version do not exceed the size of its governing witness list; threshold met by counting verified proofs from distinct witness identifiers, not total proof count; each accepted proof's `versionId` corresponds to an entry in the `did.jsonl` being verified; proofs verified with key from the `did:key` body; `did:key` DID URL in proofs references the same key material in body and fragment (multibase values byte-equal).
 
 **Failure modes:** unknown parameter values, malformed `witness`, hash algorithm mismatch, and cryptosuite mismatch all **MUST** fail resolution — never silently coerced.
 
