@@ -25,9 +25,9 @@
                 {
                     "type": "array",
                     "items": {
-                        "$ref": "#/schemas/dataIntegrityProof",
-                        "minItems": 1
-                    }
+                        "$ref": "#/schemas/dataIntegrityProof"
+                    },
+                    "minItems": 1
                 }
             ]
         }
@@ -51,20 +51,12 @@
                 "portable": {
                     "type": "boolean"
                 },
-                "updateKeys": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "minItems": 1,
-                    "uniqueItems": true
-                },
                 "nextKeyHashes": {
                     "type": "array",
                     "items": {
-                        "type": "string"
+                        "type": "string",
+                        "pattern": "^[1-9A-HJ-NP-Za-km-z]+$"
                     },
-                    "minItems": 1,
                     "uniqueItems": true
                 },
                 "watchers": {
@@ -88,9 +80,11 @@
                                 "type": "object",
                                 "properties": {
                                     "id": {
-                                        "type": "string"
+                                        "type": "string",
+                                        "pattern": "^[1-9A-HJ-NP-Za-km-z]+$"
                                     }
-                                }
+                                },
+                                "required": ["id"]
                             },
                             "minItems": 1,
                             "uniqueItems": true
@@ -103,6 +97,22 @@
                 "ttl": {
                     "type": "integer"
                 }
+            },
+            "$comment": "nextKeyHashes is required only in the first entry, the only entry with scid; later entries may omit it.",
+            "if": {
+                "required": [
+                    "scid"
+                ]
+            },
+            "then": {
+                "required": [
+                    "nextKeyHashes"
+                ]
+            },
+            "not": {
+                "required": [
+                    "updateKeys"
+                ]
             }
         },
         "verificationMethod": {
@@ -286,7 +296,12 @@
                     "type": "string"
                 },
                 "verificationMethod": {
-                    "type": "string"
+                    "type": "string",
+                    "pattern": "^did:key:z6Mk[1-9A-HJ-NP-Za-km-z]+#z6Mk[1-9A-HJ-NP-Za-km-z]+$"
+                },
+                "verificationHash": {
+                    "type": "string",
+                    "pattern": "^[1-9A-HJ-NP-Za-km-z]+$"
                 },
                 "created": {
                     "type": "string",
@@ -300,9 +315,20 @@
             "required": [
                 "type",
                 "cryptosuite",
-                "verificationMethod",
                 "proofPurpose",
                 "proofValue"
+            ],
+            "oneOf": [
+                {
+                    "required": [
+                        "verificationMethod"
+                    ]
+                },
+                {
+                    "required": [
+                        "verificationHash"
+                    ]
+                }
             ]
         }
     }
