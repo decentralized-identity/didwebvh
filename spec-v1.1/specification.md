@@ -202,7 +202,7 @@ Each entry is a JSON object consisting of the following properties.
 
 `{ "versionId": "", "versionTime": "", "parameters": {}, "state": {}, "proof" : [] }`
 
-1. The [[spec: json-schema-core]] definition of the [[ref: DID log entry]] data structure can be found in the [log_entry.json](https://raw.githubusercontent.com/decentralized-identity/didwebvh/refs/heads/main/schemas/v1.0/log_entry.json) file in this repository.
+1. The [[spec: json-schema-core]] definition of the [[ref: DID log entry]] data structure can be found in the [log_entry.json](https://raw.githubusercontent.com/decentralized-identity/didwebvh/refs/heads/main/schemas/v1.1/log_entry.json) file in this repository.
 2. The value of `versionId` **MUST** be a string consisting of the DID version number
    (starting at `1` and incrementing by one per DID version), a literal dash
    `-`, and the `entryHash`, a hash calculated across the [[ref: log entry]]
@@ -224,6 +224,17 @@ Each entry is a JSON object consisting of the following properties.
 6. The JSON array `proof` contains a [[ref: Data Integrity]] proof created for
    the entry and signed by a key authorized to update the [[ref: DIDDoc]].
 
+Although this specification refers to *the* proof of a [[ref: log entry]], the
+`proof` array **MAY** contain more than one proof, each signed by a different
+authorized key, forming a [[ref: Data Integrity]] [proof
+set](https://www.w3.org/TR/vc-data-integrity/#proof-sets). This was also the
+case in v1.0, which permits proof sets, although it does not describe them
+and permits only Ed25519 keys. For example, a [[ref: DID Controller]] might
+sign each entry with both an Ed25519 key and a post-quantum [[ref: ML-DSA]]
+key. Wherever this specification states a
+requirement of the proof, it applies to each proof in the array. See
+[Authorized Keys](#authorized-keys) for details.
+
 After creation, each entry has (per the [[ref: JSON Lines]] specification) all
 extra whitespace removed, a `\n` character appended, and the result added to
 the [[ref: DID Log]] file for publication.
@@ -242,18 +253,34 @@ non-exhaustive; the normative rejection criteria are defined in the DID
 verification algorithm in this specification.
 
 1. **Duplicate witness IDs.** `{"threshold": 1, "witnesses": [{"id":
-   "did:key:X"}, {"id": "did:key:X"}]}` — the same `did:key` appears more than
+   "H1"}, {"id": "H1"}]}` — the same witness key hash appears more than
    once in the witnesses list; each witness has to be unique.
 
-2. **Pre-rotation active but `updateKeys` omitted.** If entry N-1 commits `nextKeyHashes: ["H1","H2"]`, then entry N has to contain an explicit `updateKeys` whose every member hashes to a value in `["H1","H2"]`. An entry N omitting `updateKeys` (intending to inherit) is invalid.
+2. **Signing key not authorized.** The active `nextKeyHashes` for entry N is `["H1","H2"]`, and entry N is signed by key K3, whose hash is not `H1` or `H2`. Entry N fails verification, even if K3 signed an earlier entry.
 
-3. **Wrong cryptosuite on log-entry proof.** `{"type":"DataIntegrityProof","cryptosuite":"ecdsa-jcs-2019","proofPurpose":"assertionMethod"}` — rejected even if the signature is structurally valid, because `parameters.method` with value `did:webvh:1.0` requires `eddsa-jcs-2022`.
+3. **Wrong cryptosuite on log-entry proof.** `{"type":"DataIntegrityProof","cryptosuite":"ecdsa-jcs-2019","proofPurpose":"assertionMethod"}` — rejected even if the signature is structurally valid, because `parameters.method` with value `did:webvh:1.0` requires `eddsa-jcs-2022`, and `did:webvh:1.1` permits only the cryptosuites listed in the [parameters](#didwebvh-did-method-parameters). Likewise, under `did:webvh:1.1`, a proof with `"cryptosuite":"mldsa65-jcs-2024"` whose `verificationMethod` is an Ed25519 key is rejected, because the cryptosuite does not match the key type.
 
 4. **`state.id` SCID in an entry does not match [[ref: SCID]] in DID and in `parameters.scid`.** DID `did:webvh:Qm111...` [[ref: DID Log]] first entry has `parameters.scid: "Qm111..."` but in any entry has `state.id: "did:webvh:Qm222...:example.com"` — the [[ref: SCID]] values are inconsistent.
 
 5. **SCID changes under portability.** Entry N has `state.id: "did:webvh:Qm222...:new.example.com"` while entry N-1 carried `Qm111...` — the [[ref: SCID]] is immutable across all entries.
 
 6. **Unknown `method` value.** First entry has `parameters.method: "did:webvh:99.0"`, `"did:webvh:1.0-rc1"`, or `"didwebvh:1.0"` — unrecognised values are rejected and never silently downgraded.
+
+7. **Post-quantum proof dropped.** Under `did:webvh:1.1`, entry N has two proofs, one using `eddsa-jcs-2022` and one using `mldsa65-jcs-2024`. Entry N+1 has only an `eddsa-jcs-2022` proof, signed by an authorized Ed25519 key. Entry N+1 fails verification: once an entry has a proof that uses a post-quantum cryptosuite, every later entry has to have one.
+
+8. **Post-quantum cryptosuite before the upgrade.** The active `method` is `did:webvh:1.0`, and an entry that does not set `method` to `did:webvh:1.1` has a proof using `mldsa44-jcs-2024`. The entry is rejected, because v1.0 permits only `eddsa-jcs-2022`.
+
+9. **Used key committed again.** Entry N is signed by key K1, and entry N, or any later entry, sets `nextKeyHashes` to a list that includes the hash of K1. The entry that sets that list fails verification: once a key has signed an entry, its hash cannot appear in a `nextKeyHashes` set in that entry or any later one.
+
+10. **Signing keys not sorted.** The first entry is signed by keys K1 and K2, where K1 sorts before K2, but the [[ref: SCID]] is generated with the signing key string `K2 K1`. [[ref: SCID]] verification fails: resolvers always build the string in sorted order, `K1 K2`.
+
+11. **`verificationMethod` not the `did:key` verification method.** Under `did:webvh:1.1`, a proof signed by an ML-DSA key has the `verificationMethod` `did:key:u...#u...`, or a proof signed by an Ed25519 key has `did:key:z6Mk...#vm`. The proof is rejected: the fragment has to be the one that the [[ref: did:key]] specification defines for the key type, which is `vm` for an ML-DSA key and the repeated [[ref: multikey]] for an Ed25519 key.
+
+12. **`verificationHash` for a key not yet revealed.** Entry N's proof has a `verificationHash` that is in the active `nextKeyHashes`, but no proof on an earlier [[ref: log entry]] has a `verificationMethod` for that key. Entry N fails verification: the resolver has no key with which to verify the proof.
+
+13. **`verificationHash` in a witness proof.** A proof in the witness proofs file has a `verificationHash` in place of a `verificationMethod`. The proof is rejected: `verificationHash` is used only in proofs on [[ref: log entries]].
+
+14. **`did:key` witness `id` under v1.1.** An entry processed under v1.1 sets a `witness` [[ref: parameter]] in which an `id` is a `did:key` DID. The entry is rejected: each `id` set under v1.1 has to be the hash of the witness's key. Only a list set in a v1.0 entry has `did:key` `id`s.
 
 :::
 
@@ -284,14 +311,23 @@ Creating a `did:webvh` DID is done by carrying out the following steps.
    At the same time, generate any other key pairs that will be placed into the initial
    [[ref: DIDDoc]] for the DID.
 
-   1. If the DID is to use [[ref: pre-rotation]], additional key generation will
-      be necessary to generate the required "next" authorization keys and their
-      corresponding [[ref: pre-rotation]] hashes.
-   2. For each authorization key pair, generate a [[ref: multikey]] based on the
-      key pair's public key. The [[ref: multikey]] representations of the public
-      keys are placed in the `updateKeys` property in [[ref: parameters]].
-   3. The public key(s) of the authorization key pair(s) **MAY** be used in the
-      [[ref: DIDDoc]] as well, but that is not required.
+   1. For each key pair that will sign the first [[ref: log entry]], generate a
+      [[ref: multikey]] based on the key pair's public key. These keys are
+      not listed in the [[ref: parameters]]. Instead, they are bound into the
+      [[ref: SCID]] through the `versionId` used to generate it (see step 4),
+      as defined in [SCID Generation and
+      Verification](#scid-generation-and-verification).
+   2. Generate the key pair(s) that can sign later [[ref: log entries]], and
+      calculate their hashes for the required `nextKeyHashes` property in
+      [[ref: parameters]], as defined in [Next Key Hash Generation and
+      Verification](#next-key-hash-generation-and-verification). The keys
+      that sign the first entry cannot sign a later one, so their hashes are
+      not included.
+   3. The public key(s) of the authorization key pair(s) **SHOULD NOT** be used
+      in the [[ref: DIDDoc]] as well. A key is best used for a single purpose,
+      and publishing a key that authorizes updates in the [[ref: DIDDoc]]
+      exposes it before it is used (see [Post Quantum
+      Attacks](#post-quantum-attacks)).
 
 3. **Create the initial [[ref: DIDDoc]] for the DID**
    The [[ref: DIDDoc]] **MUST** contain the top level `id` property which **MUST** be the DID string from
@@ -312,7 +348,9 @@ Creating a `did:webvh` DID is done by carrying out the following steps.
    values preset, pending calculation of the [[ref: SCID]] and [[ref: entryHash]] and
    without the `proof`.
 
-   1. The value of `versionId` string **MUST** be the placeholder literal `"{SCID}"`.
+   1. The value of the `versionId` string **MUST** be the *signing key
+      string* of the keys from step 2.1, as defined in [Generate
+      SCID](#generate-scid).
    2. The value of `versionTime` string **MUST** be a valid UTC [[ref: ISO8601]] date/time string,
    and the represented time **MUST** be before or equal to the current time.
    3. The value of the `parameters` property **MUST** be a JSON object defined at the
@@ -336,7 +374,9 @@ Creating a `did:webvh` DID is done by carrying out the following steps.
    2. **Replace the placeholder `{SCID}`** Treating the preliminary JSON object
    entry as a string, perform a literal text replacement of every occurrence of
    the placeholder `{SCID}` with the calculated [[ref: SCID]] from the previous
-   step.
+   step. Then set the value of `versionId` to the [[ref: SCID]], the
+   predecessor `versionId` of the first entry (see [Entry Hash Generation and
+   Verification](#entry-hash-generation-and-verification)).
       - NOTE: As a consequence, the literal string `{SCID}` cannot appear as a
         value anywhere in the first published [[ref: DID Log]] entry — it will
         always be replaced. If that string is required in the [[ref: DIDDoc]], it
@@ -352,11 +392,13 @@ Creating a `did:webvh` DID is done by carrying out the following steps.
    step.
    5. **Generate the [[ref: Data Integrity]] proof** A [[ref: Data Integrity]]
    proof on the preliminary JSON object as updated in the previous step **MUST**
-   be generated using an authorized key in the required `updateKeys` property in the
-   [[ref: parameters]] object and the `proofPurpose` set to `assertionMethod`.
+   be generated by each of the keys from step 2.1, and by no other key, with
+   the `proofPurpose` set to `assertionMethod`. Each proof **MUST** identify its
+   key with a `verificationMethod`, as defined in [Proof Verification
+   Methods](#proof-verification-methods).
 
-   6. **Add the [[ref: Data Integrity]] proof** The [[ref: Data Integrity]] proof
-   is added to the preliminary JSON object. The resultant JSON object is the
+   6. **Add the [[ref: Data Integrity]] proof** The [[ref: Data Integrity]] proof(s)
+   are added to the preliminary JSON object. The resultant JSON object is the
    initial [[ref: DID log entry]] for the DID.
 
 6. **Generate the first [[ref: JSON Line]]**
@@ -442,6 +484,12 @@ For each entry:
 2. The [[ref: Data Integrity]] proof in the entry **MUST** be valid and signed by
    an authorized key as defined in the [Authorized Keys](#authorized-keys)
    section of this specification, and with a `proofPurpose` set to `assertionMethod`.
+   Before verifying a proof that has a `verificationHash` in place of a
+   `verificationMethod`, restore its `verificationMethod`, as defined in
+   [Proof Verification Methods](#proof-verification-methods).
+   If an earlier entry had a proof that uses a post-quantum cryptosuite, the
+   entry **MUST** also have one, as defined in [Post-Quantum
+   Proofs](#post-quantum-proofs).
    1. If the [[ref: DID Controller]] has opted to use [[ref: witnesses]]
       resolvers **MUST** retrieve and verify the DID's `did-witness.json` file. For
       details, see the [DID Witnesses](#did-witnesses) section of this
@@ -465,22 +513,27 @@ For each entry:
       1. Parse the top-level `id` of `state` as a `did:webvh` DID per the [Method-Specific Identifier](#method-specific-identifier) ABNF; if parsing fails, resolution **MUST** terminate.
       2. The SCID segment of `state.id` **MUST** be byte-for-byte identical to the `scid` value in the DID and the first entry's `parameters.scid`. This check **MUST** apply to **every** entry's `state.id`, not just the first. A mismatch **MUST** terminate resolution.
       3. If the DID being resolved matches exactly the value of `state.id` in the current [[ref: DIDDoc]] entry, increment `didIdMatchCount` by `1`.
-7. If [[ref: Key Pre-Rotation]] is active (the previously active `nextKeyHashes` is non-empty), the entry being processed **MUST** include an explicit `parameters.updateKeys` and **MUST NOT** rely on inheritance. The hash of **every** [[ref: multikey]] in `parameters.updateKeys` (computed per [Pre-Rotation Key Hash Generation and Verification](#pre-rotation-key-hash-generation-and-verification)) **MUST** appear in the previous entry's `nextKeyHashes`. The check applies to the **full** `updateKeys` set, not only keys that are new relative to the previous entry. A key not in the previous entry's `nextKeyHashes` **MUST** cause resolution to terminate, even if it appeared in an earlier entry's `updateKeys`.
+7. Verify that every key that signed a proof on the entry is an authorized key for the entry, and, if the entry sets `nextKeyHashes`, that the new list contains no hash of a [[ref: used key]], as defined in [Authorized Keys](#authorized-keys) and [Next Key Hash Generation and Verification](#next-key-hash-generation-and-verification). If not, terminate resolution with an error.
 8. As each [[ref: log entry]] is processed and verified, collect the following information
    about each version:
       1. The [[ref: DIDDoc]].
       2. The `versionId` of the [[ref: DIDDoc]].
       3. The UTC `versionTime` of the [[ref: DIDDoc]].
-      4. The latest list of active [[ref: multikey]] formatted public keys
-         authorized to update the DID, from the `updateKeys` lists in the
-         [[ref: parameters]].
-      5. If [[ref: pre-rotation]] is being used, the hashes of authorized keys that must
-         be used in the `updateKeys` list of the next [[ref: DID log]] entry. The [[ref: pre-rotation]] hashes are in the
-         `nextKeyHashes` list in the [[ref: parameters]].
-      6. All other `did:webvh` processing configuration settings as defined in the
+      4. The active `nextKeyHashes` after the entry: the hashes of the keys
+         authorized to sign later entries.
+      5. The [[ref: used keys]]: the keys that have signed a proof on this or an
+         earlier entry (and, for a DID upgraded from v1.0, the keys in any
+         v1.0 `updateKeys`).
+      6. The [[ref: revealed keys]]: the [[ref: multikey]] of each key
+         identified by the `verificationMethod` of a proof on this or an
+         earlier entry, with its hash, for use in restoring the
+         `verificationMethod` of a later proof that has a `verificationHash`.
+      7. All other `did:webvh` processing configuration settings as defined in the
          `parameters` object.
-      7. Add the value of top level `id`.
-      8. The value of `DIDIdMatchCount`.
+      8. Add the value of top level `id`.
+      9. The value of `DIDIdMatchCount`.
+      10. Whether this or an earlier entry had a proof that uses a
+         post-quantum cryptosuite.
 9. If the `parameters` for any of the versions define that some or all of
   the [[ref: DID Log entries]] must be witnessed, further verification of
   the [[ref: witness]] proofs must be carried out, as defined in the [DID
@@ -631,11 +684,18 @@ verifiable [[ref: DID Log Entry]] follows a similar process to the
 6. Generate a [[ref: Data Integrity]] proof on the [[ref: DID log entry]] using
    an authorized key, as defined in the [Authorized Keys](#authorized-keys)
    section of this specification, and the `proofPurpose` set to `assertionMethod`.
-7. If [[ref: Key Pre-Rotation]] is being used, the hash of all `updateKeys` entries
-   in the `parameters` property **MUST** match a hash in
-   the array of `nextKeyHashes` [[ref: parameter]] from the previous [[ref: DID log]] entry with the exception of the first entry, as defined in the
-   [Key [[ref: Pre-Rotation]] Hash Generation and Verification](#pre-rotation-key-hash-generation-and-verification)
-   section of this specification.
+   If an earlier entry had a proof that uses a post-quantum cryptosuite, the
+   entry **MUST** have a proof that uses one, as defined in [Post-Quantum
+   Proofs](#post-quantum-proofs). If the signing key is a
+   [[ref: revealed key]], the `verificationMethod` of the signed proof
+   **MAY** be replaced by a `verificationHash`, as defined in [Proof
+   Verification Methods](#proof-verification-methods).
+7. If the entry sets `nextKeyHashes`, the new list **MUST NOT** contain the
+   hash of a [[ref: used key]], including a key that signs this entry, as
+   defined in [Next Key Hash Generation and
+   Verification](#next-key-hash-generation-and-verification). An entry that
+   has no proof using a post-quantum cryptosuite **SHOULD** set a new
+   `nextKeyHashes`, so that the key it reveals cannot sign again.
 8. The proof JSON object **MUST** be added as the value of the `proof` property in the [[ref: log entry]].
 9. The entry **MUST** be made a [[ref: JSON Line]] by removing extra whitespace, adding a `\n`
    to the entry.
@@ -665,9 +725,9 @@ section of this specification.
 
 Deactivating a DID allows a [[ref: DID Controller]] to signal that the DID is no longer being maintained or updated. There is an explicit approach to deactivation that aligns with the [[spec: DID-CORE]] specification, and other approaches that a `did:webvh` [[ref: DID Controller]] can use if the [[spec: DID-CORE]] approach does not achieve their desired outcome. This section covers the various methods for signaling that a DID is retired.
 
-To deactivate a `did:webvh` DID per the [[spec:DID-CORE]] specification, the [[ref: DID Controller]] **MUST** add to the [[ref: DID log entry]] [[ref: parameters]] the property name and value `"deactivated": true`. Once done, a resolver **MUST NOT** return the [[ref: DIDDoc]] and **MUST** include `"deactivated": true` in the DID Resolution Metadata. A [[ref: DID Controller]] deactivating a `did:webvh` DID **MAY** update some [[ref: parameters]] attributes to further indicate the deactivation of the DID, such as setting the `updateKeys` array to `[]`, preventing further versions of the DID. If the DID is using [[ref: pre-rotation]], two [[ref: DID log entries]] are required to accomplish that state: the first to stop the use of pre-rotation, and the second to set `updateKeys` to []. For additional details about turning off [[ref: pre-rotation]] see the [pre-rotation](#pre-rotation) section of this specification.
+To deactivate a `did:webvh` DID per the [[spec:DID-CORE]] specification, the [[ref: DID Controller]] **MUST** add to the [[ref: DID log entry]] [[ref: parameters]] the property name and value `"deactivated": true`. Once done, a resolver **MUST NOT** return the [[ref: DIDDoc]] and **MUST** include `"deactivated": true` in the DID Resolution Metadata. A [[ref: DID Controller]] deactivating a `did:webvh` DID **MAY** update some [[ref: parameters]] attributes to further indicate the deactivation of the DID, such as setting the `nextKeyHashes` array to `[]`, preventing further versions of the DID, as no key is then authorized to sign a later entry.
 
-A concern with using the [[spec: DID-CORE]] approach to deactivation is the resolver requirement that the [[ref: DIDDoc]] not be returned for a deactivated DID. A [[ref: DID Controller]] might want the final [[ref: DIDDoc]] to continue to be resolved, while also signaling that the DID is no longer being updated. In the future, a DID Resolution query parameter (`returnDeactivatedDidDocument=true`) has been proposed to be added to the [[spec: DID-RESOLUTION]] specification to allow a client to request the [[ref: DIDDoc]] of a deactivated DID. However, even if that parameter is adopted, it places the burden on the resolver client to decide whether and how to use it. An alternative that a `did:webvh` [[ref: DID Controller]] could use is to signal that a DID is no longer being updated by setting the `updateKeys` array to empty (`[]`), as discussed above, and not setting the `deactivated` [[ref: parameter]] to `true`. The result is that the final [[ref: DIDDoc]] continues to be returned by default, and the DID Resolution Metadata indicates that the DID can no longer be updated.
+A concern with using the [[spec: DID-CORE]] approach to deactivation is the resolver requirement that the [[ref: DIDDoc]] not be returned for a deactivated DID. A [[ref: DID Controller]] might want the final [[ref: DIDDoc]] to continue to be resolved, while also signaling that the DID is no longer being updated. In the future, a DID Resolution query parameter (`returnDeactivatedDidDocument=true`) has been proposed to be added to the [[spec: DID-RESOLUTION]] specification to allow a client to request the [[ref: DIDDoc]] of a deactivated DID. However, even if that parameter is adopted, it places the burden on the resolver client to decide whether and how to use it. An alternative that a `did:webvh` [[ref: DID Controller]] could use is to signal that a DID is no longer being updated by setting the `nextKeyHashes` array to empty (`[]`), as discussed above, and not setting the `deactivated` [[ref: parameter]] to `true`. The result is that the final [[ref: DIDDoc]] continues to be returned by default, and the DID Resolution Metadata indicates that the DID can no longer be updated.
 
 To resolve a prior version of a deactivated `did:webvh` DID, a client can use the appropriate DID Resolution query [[ref: parameters]] `versionId`, `versionTime`, or the did:webvh-specific `versionNumber` (as described in the Read (Resolve) section of this specification). When such a DID is resolved in this way, the DID Resolution Metadata **MUST** include the property name and value `"deactivated": true`.
 
@@ -703,13 +763,10 @@ An example of the `parameters` property in the first [[ref: DID Log]] entry:
 ```json
 {
   "portable": true,
-  "updateKeys": [
-    "z82LkqR25TU88tztBEiFydNf4fUPn8oWBANckcmuqgonz9TAbK9a7WGQ5dm7jyqyRMpaRAe"
-  ],
   "nextKeyHashes": [
-    "enkkrohe5ccxyc7zghic6qux5inyzthg2tqka4b57kvtorysc3aa"
+    "QmZreDcjvWEpyRFznQeExWNCsvMLk5i59AcRJJuQC8UodJ"
   ],
-  "method": "did:webvh:1.0",
+  "method": "did:webvh:1.1",
   "scid": "{SCID}"
 }
 ```
@@ -724,29 +781,39 @@ The following lists the [[ref: parameters]], their data types, and enumerated va
   - If not present in later entries, the previous value continues to be active.
   - **MAY** appear in later entries to upgrade the spec version. A change to a *lower* version than currently active **MUST** be rejected.
   - Acceptable values:
-    - `did:webvh:1.0`
+    - `did:webvh:1.1` -- v1.1 of this specification. Resolvers **MUST** support this value.
+      - Permitted hash algorithms: `SHA-256` [[spec:rfc6234]] (multihash code `0x12`) **only**. Any other algorithm **MUST** cause resolution to terminate.
+      - Permitted [[ref: Data Integrity]] cryptosuites for **both** log-entry proofs **and** witness proofs: exactly those in the following table. Resolvers **MUST** support each cryptosuite in the table that is not marked as pending. Resolvers **MUST** verify the proof's `cryptosuite` property; an absent, mismatched, or non-conformant `cryptosuite` **MUST** cause the entry to be rejected. Verifying only `proofPurpose` is **insufficient**.
+
+        | Cryptosuite | Key type | Post-quantum |
+        | ----------- | -------- | ------------ |
+        | `eddsa-jcs-2022` [[spec:di-eddsa-v1.0]] | Ed25519 | No |
+        | `mldsa44-jcs-2024` [[spec:di-quantum-resistant]] | [[ref: ML-DSA]]-44 | Yes |
+        | `mldsa65-jcs-2024` [[spec:di-quantum-resistant]] | [[ref: ML-DSA]]-65 | Yes |
+        | `mldsa87-jcs-2024` (pending) | [[ref: ML-DSA]]-87 | Yes |
+
+        - A proof's `cryptosuite` **MUST** be the one listed in the table for the type of its signing key; a proof whose `cryptosuite` does not match its key type **MUST** be rejected. Keys are encoded as defined in [Key Types and Encodings](#key-types-and-encodings), and identified in proofs as defined in [Proof Verification Methods](#proof-verification-methods).
+        - **Pending:** `mldsa87-jcs-2024` is reserved for use with [[ref: ML-DSA]]-87 keys, but is not yet defined in [[spec:di-quantum-resistant]]. Until it is defined there, and this specification is updated to reference it, [[ref: DID Controllers]] **MUST NOT** use it, and resolvers **MUST** reject a proof that uses it.
+        - The "Post-quantum" column identifies the *post-quantum cryptosuites*, used in the [Post-Quantum Proofs](#post-quantum-proofs) rule. A cryptosuite added to this table in a later version of this specification will be identified as post-quantum or not in the same way.
+        - Which permitted key types a [[ref: DID Controller]] uses is up to the DID Controller. An entry can be signed with keys of one type or of several (see [Authorized Keys](#authorized-keys)), and the types can change from one entry to the next, except that once an entry has a proof that uses a post-quantum cryptosuite, every later entry **MUST** have one. See [Post Quantum Attacks](#post-quantum-attacks) for how the choice affects security.
+    - `did:webvh:1.0` -- v1.0 of this specification [[spec:didwebvh-v1.0]]. Resolvers **MUST** support this value, so that DIDs created under v1.0, including those later upgraded to v1.1, remain resolvable. A [[ref: log entry]] whose active `method` is `did:webvh:1.0` **MUST** be processed as defined in [[spec:didwebvh-v1.0]]. The differences between v1.0 and v1.1 are listed in [Upgrading from v1.0 to v1.1](#upgrading-from-v10-to-v11).
       - Permitted hash algorithms: `SHA-256` [[spec:rfc6234]] (multihash code `0x12`) **only**. Any other algorithm **MUST** cause resolution to terminate.
       - Permitted [[ref: Data Integrity]] cryptosuites for **both** log-entry proofs **and** witness proofs: exactly `eddsa-jcs-2022` [[spec:di-eddsa-v1.0]]. Resolvers **MUST** verify the proof's `cryptosuite` property; an absent, mismatched, or non-conformant `cryptosuite` **MUST** cause the entry to be rejected. Verifying only `proofPurpose` is **insufficient**.
         - [[ref: witness]] [[ref: did:key]] identifiers **MUST** use a key compliant with the `eddsa-jcs-2022` cryptosuite defined in [[spec:di-eddsa-v1.0]].
+    - Values for versions of this specification prior to v1.0 are not supported.
 - `scid`: The [[ref: SCID]] value for the DID.
   - **MUST** appear in the first [[ref: log entry]].
   - **MUST NOT** appear in later [[ref: log entries]].
-- `updateKeys`: A JSON array of [[ref: multikey]] formatted public keys associated with the private keys that are authorized to sign the log entries that update the DID. See the [Authorized Keys](#authorized-keys) section of this specification for additional details.
-  - This property **MUST** appear in the first [[ref: log entry]] and **MAY** appear in subsequent entries.
-  - If not present in later [[ref: DID log entries]], the previous value continues to apply.
-  - A key from the active `updateKeys` array **MUST** be used to authorize each [[ref: log entry]], where active is defined as follows.
-    - In the first [[ref: log entry]], the active `updateKeys` is the one defined in that entry.
-    - In all other [[ref: log entries]] *without* [[ref: Key Pre-Rotation]] active, the active `updateKeys` is that of the most recent **prior** [[ref: log entry]].
-    - In all other [[ref: log entries]] *with* [[ref: Key Pre-Rotation]] active, the active `updateKeys` is that of the most current [[ref: log entry]].
-  - `updateKeys` **SHOULD** be set to an empty array `[]` when deactivating the DID. See the [deactivate](#deactivate-revoke) section of this specification for more details.
-- `nextKeyHashes`: A JSON array of strings that are hashes of [[ref: multikey]] formatted public keys that **MAY** be added to the `updateKeys` list in the next [[ref: log entry]]. At least one entry of `nextKeyHashes` **MUST** be added to the next `updateKeys` list.
-  - The process for generating the hashes and additional details for using [[ref: pre-rotation]] are defined in the [Pre-Rotation Key Hash Generation and Verification](#pre-rotation-key-hash-generation-and-verification) section of this specification.
-  - If not set in the first [[ref: log entry]], its value defaults to an empty array (`[]`).
-  - If not set in other [[ref: log entries]], its value is retained from the most recent prior value.
-  - Once `nextKeyHashes` has been set to a non-empty array, [[ref: Key Pre-Rotation]] is active. While active, **both** `nextKeyHashes` **AND** `updateKeys` **MUST** be present as explicit properties in every subsequent [[ref: log entry]] until pre-rotation is deactivated (by setting `nextKeyHashes` to `[]`). A subsequent entry that omits `updateKeys` **MUST** be rejected by resolvers, even if the omission would otherwise inherit the previous value. Inheritance of `updateKeys` is **never** permitted while pre-rotation is active — that bypass would defeat the pre-rotation commitment.
-  - While [[ref: Key Pre-Rotation]] is active, **every** [[ref: multikey]] in the current entry's `updateKeys` (not only those that appear new) **MUST** have its hash in the previous entry's `nextKeyHashes`.
-  - A [[ref: DID Controller]] **MAY** include extra hashes in the `nextKeyHashes` array that are not subsequently used in an `updateKeys` entry. Any unused hashes in `nextKeyHashes` arrays are ignored.
-  - The value of `nextKeyHashes` **MAY** be set to an empty array (`[]`) to deactivate [[ref: pre-rotation]]. For additional details about turning off [[ref: pre-rotation]], see the [Pre-Rotation Key Hash Generation and Verification](#pre-rotation-key-hash-generation-and-verification) section of this specification.
+- `nextKeyHashes`: A JSON array of strings that are hashes of [[ref: multikey]] formatted public keys. They are the hashes of the keys authorized to sign later [[ref: log entries]]: every proof on an entry **MUST** be signed by a key whose hash is in the active `nextKeyHashes` before that entry, as defined in [Authorized Keys](#authorized-keys).
+  - This property **MUST** appear in the first [[ref: log entry]].
+  - It is **OPTIONAL** in later [[ref: log entries]]. If not set in a later [[ref: log entry]], the most recent prior value remains in effect, and a key whose hash is in it can sign any number of entries. A value set in an entry takes effect for the entries after it.
+  - A value set in an entry **MUST NOT** contain the hash of a [[ref: used key]], including a key that signs that entry. A [[ref: DID Controller]] that wants to keep using a key therefore omits `nextKeyHashes`; any new list contains only hashes of keys that have not signed an entry.
+  - An entry that has no proof using a post-quantum cryptosuite **SHOULD** set a new `nextKeyHashes`, so that the key revealed in its proof cannot sign a later entry. This applies to entries signed only with `eddsa-jcs-2022`: a quantum computer is expected to be able to calculate the private key of an Ed25519 key from its public key, which is exposed once the key signs an entry. A post-quantum key can safely sign many entries, so an entry with a post-quantum proof can omit `nextKeyHashes`. See [Post Quantum Attacks](#post-quantum-attacks).
+  - The process for generating the hashes and additional details for their use are defined in the [Next Key Hash Generation and Verification](#next-key-hash-generation-and-verification) section of this specification.
+  - A [[ref: DID Controller]] **MAY** include hashes that are never used to sign an entry. Unused hashes are ignored.
+  - The value **MAY** be an empty array (`[]`) to stop further updates, as no key is then authorized to sign a later entry. See the [deactivate](#deactivate-revoke) section of this specification for more details.
+  - In v1.0, `nextKeyHashes` is optional, holds the hashes of the keys to be listed in the next entry's `updateKeys` [[ref: parameter]], and setting it to `[]` turns that commitment off while updates continue with `updateKeys`. v1.0 called this commitment *key pre-rotation*. v1.1 removes `updateKeys`, so `nextKeyHashes` is the only way keys are authorized, an empty value stops updates, and the term is not used. See [Upgrading from v1.0 to v1.1](#upgrading-from-v10-to-v11).
+- `updateKeys`: Not used in v1.1. In v1.0, `updateKeys` lists the [[ref: multikeys]] of the keys authorized to sign entries. In v1.1, the keys that sign the first entry are bound into the [[ref: SCID]], and later keys are authorized by `nextKeyHashes`, so the keys are never listed in the [[ref: parameters]]. A [[ref: log entry]] processed under v1.1 **MUST NOT** include `updateKeys`.
 - `witness`: A JSON object declaring the set of witnesses and threshold number of witness proofs required to update the DID. For details of this data and its usage in the DID update approval process, see the [DID Witnesses](#did-witnesses) section of this specification.
   - Defaults to `{}` if not set in the first [[ref: log entry]].
   - If not set in other [[ref: log entries]], its value is retained from the most recent prior value.
@@ -782,7 +849,7 @@ Cryptographic agility in `did:webvh` is achieved through the following mechanism
 
 - **Specification versioning via the `method` parameter:** Each [[ref: DID Log Entry]] may include a `method` parameter that specifies the version of the `did:webvh` specification being used for the current and subsequent [[ref: log entries]]. This parameter is required in the initial log entry and may be updated in later entries to adopt newer versions of the specification. This allows long-lived DIDs to transition to updated algorithm sets over time.
 
-- **Version-specific algorithm policies:** Each version of the `did:webvh` specification defines the permitted cryptographic algorithms and suites for that version. This constrains what algorithms [[ref: DID Controllers]] may use and limits the verification requirements placed on resolvers. For example, the v1.0 specification permits only one hash algorithm and one [[ref: Data Integrity]] cryptosuite, while future versions may change or expand this set.
+- **Version-specific algorithm policies:** Each version of the `did:webvh` specification defines the permitted cryptographic algorithms and suites for that version. This constrains what algorithms [[ref: DID Controllers]] may use and limits the verification requirements placed on resolvers. For example, the v1.0 specification permits only one hash algorithm and one [[ref: Data Integrity]] cryptosuite, while v1.1 adds post-quantum cryptosuites to that set. Future versions may change or expand the set further.
 
 - **Response to cryptographic vulnerabilities:** If flaws are identified in a cryptographic algorithm permitted by a given version of the specification, a new version of the `did:webvh` specification will be released that removes or replaces the compromised algorithms. DID Controllers may then rotate to the newer version by updating the `method` parameter in a new log entry.
 
@@ -791,7 +858,17 @@ This design allows `did:webvh` to remain interoperable and verifiable across cry
 #### SCID Generation and Verification
 
 The [[ref: self-certifying identifier]] or `SCID` is a required [[ref: parameter]] in the
-first [[ref: DID log entry]] and is the hash of the DID's inception event.
+first [[ref: DID log entry]] and is the hash of the DID's inception event. The
+input to the hash includes the public keys that sign the first entry, so the
+[[ref: SCID]] also binds who created the DID (see [Authorized
+Keys](#authorized-keys)).
+
+The process below applies to a first entry processed under v1.1. A first
+entry processed under v1.0 (whose `method` is `did:webvh:1.0`), including the
+first entry of a DID later upgraded to v1.1, **MUST** have its [[ref: SCID]]
+generated and verified as defined in [[spec:didwebvh-v1.0]], where the
+`versionId` input is the literal `"{SCID}"` and the signing keys are listed
+in `updateKeys`.
 
 ##### Generate SCID
 
@@ -806,7 +883,22 @@ Where:
    pre-publication JSON object of what will become the first [[ref: log entry]]. The
    placeholder is the literal string "`{SCID}`".
 
-   - The `versionId` entry, which **MUST** be `{SCID}`.
+   - The `versionId` entry, which **MUST** be the *signing key string*: the
+     [[ref: multikeys]] of the keys that will sign the first entry, combined
+     as follows.
+     1. Take the [[ref: multikey]] of each key that will sign a
+        [[ref: Data Integrity]] proof on the first entry. The first entry
+        **MUST** have at least one proof, and a key **MUST NOT** sign more
+        than one of its proofs.
+     2. Sort the [[ref: multikeys]] in ascending order of their Unicode code
+        points. As [[ref: multikeys]] are ASCII strings, this is the same as
+        ordering by their bytes. A locale-dependent or case-insensitive sort
+        **MUST NOT** be used.
+     3. Join the sorted [[ref: multikeys]] with a single space character
+        (U+0020) between each, and none before the first or after the last.
+        The space is not in the [[ref: base58btc]] or base64url alphabets, so
+        the result is unambiguous. With one signing key, the signing key
+        string is that key's [[ref: multikey]].
    - The `versionTime` entry, which **MUST** be a string that is the current time in
          UTC [[ref: ISO8601]] format, e.g., `"2024-04-05T07:32:58Z"`
    - The complete `parameters` for the initial [[ref: log entry]] as defined by the
@@ -828,6 +920,23 @@ Where:
 5. `base58btc` is an implementation of the [[ref: base58btc]] function.
    Its output is the base58 encoded string of its input.
 
+The following is an example of a preliminary [[ref: log entry]] with
+placeholders for a first entry signed by a single key, so the `versionId` is
+that key's [[ref: multikey]].
+
+```json
+{"versionId": "z6MkgzBDcBFV3sk4ypPE5YXMZHmS213A3HpYY2LmcVKV15jr", "versionTime": "2025-04-01T17:39:50Z", "parameters": {"witness": {"threshold": 2, "witnesses": [{"id": "QmYQ7ZUxT4NLUoPBxJG7w69Wpgs9F9EvoRzL5AF9QmW335"}, {"id": "QmbekaR1pxea3rrUvG6pdnjhwASyG12r2TZvKEN7VUEoFW"}, {"id": "QmRsdfzEGYaUc4xCEo3qhVzXfdE7CHUNxg72cHJAV2qZA8"}]}, "nextKeyHashes": ["QmZreDcjvWEpyRFznQeExWNCsvMLk5i59AcRJJuQC8UodJ"], "method": "did:webvh:1.1", "scid": "{SCID}"}, "state": {"@context": ["https://www.w3.org/ns/did/v1"], "id": "did:webvh:{SCID}:domain.example"}}
+```
+
+Resulting [[ref: SCID]]: `Qmd3145FKB89yR9fBVMPQ8sFe2rKhz9BrNEszxJjgRczAE`
+
+If the entry were also signed by a second key, such as
+`z6MkiVXoF8CySUKnJNLkNMHuxyEy4mQAEUiz4bK5Ae7zguNK`, the `versionId` would be
+`"z6MkgzBDcBFV3sk4ypPE5YXMZHmS213A3HpYY2LmcVKV15jr z6MkiVXoF8CySUKnJNLkNMHuxyEy4mQAEUiz4bK5Ae7zguNK"`,
+as `z6Mkg` sorts before `z6Mki`, whatever the order of the proofs in the
+entry, and the resulting [[ref: SCID]] would be
+`QmaVLJ5sDEJCRwWcgbgJsJim5vTgFRbWWJNqZwPNx8WYtg`.
+
 ##### Verify SCID
 
 To verify the [[ref: SCID]] of a `did:webvh` DID being resolved, the resolver
@@ -841,10 +950,21 @@ To verify the [[ref: SCID]] of a `did:webvh` DID being resolved, the resolver
    [parameters](#didwebvh-did-method-parameters) defined by the version of the
    `did:webvh` specification being used by the [[ref: DID Controller]] based on the active
    `method` [[ref: parameters]] property.
-4. Remove the [[ref: data integrity]] proof property from the [[ref: DID log entry]].
-5. Replace the `versionId` property value with the literal `"{SCID}"`.
+4. Build the signing key string from the [[ref: Data Integrity]] proofs of
+   the [[ref: DID log entry]]:
+   1. The entry **MUST** have at least one proof.
+   2. For each proof, take the [[ref: multikey]] from its
+      `verificationMethod`, as defined in [Proof Verification
+      Methods](#proof-verification-methods). A proof on the first entry
+      **MUST NOT** have a `verificationHash`, as no key has been revealed
+      before it. If two proofs have the same [[ref: multikey]], terminate the resolution
+      process with an error.
+   3. Sort and join the [[ref: multikeys]] as defined in step 1 of [Generate
+      SCID](#generate-scid).
+5. Remove the [[ref: data integrity]] proof property from the [[ref: DID log entry]].
 6. Treat the resulting [[ref: log entry]] as a string and do a text replacement of the `scid`
-   value from Step 2 with the literal string `{SCID}`.
+   value from Step 2 with the literal string `{SCID}`. Then replace the
+   `versionId` property value with the signing key string from Step 4.
 7. Use the result and the hash algorithm (from Step 3) as input to the function
    defined in the [Generate SCID](#generate-scid) section (above).
 8. The output string **MUST** match the `scid` extracted
@@ -930,44 +1050,233 @@ Each entry in the [[ref: DID Log]] **MUST** include a [[ref: Data Integrity]] `p
 2. `cryptosuite` **MUST** be one listed in the
    [parameters](#didwebvh-did-method-parameters) defined by the version of the
    `did:webvh` specification being used by the [[ref: DID Controller]] based on the active
-   `method` [[ref: parameters]] property.
+   `method` [[ref: parameters]] property, and **MUST** be the one listed there
+   for the type of the signing key.
 3. `proofPurpose` is `assertionMethod`,
-4. `verificationMethod` resolves to a [[ref: multikey]] that appears verbatim in the **active** `updateKeys`.
+4. `verificationMethod` is the [[ref: did:key]] verification method of the
+   signing key, or, in place of `verificationMethod`, `verificationHash` is
+   the hash of a [[ref: revealed key]], as defined in [Proof Verification
+   Methods](#proof-verification-methods), and the key **MUST** be an
+   **authorized key** for the entry, as defined below.
+
+The first entry **MUST** have one proof from each of the keys bound into the
+[[ref: SCID]] (see [Generate SCID](#generate-scid)), and no other proof, and
+each of those proofs **MUST** be valid.
 
 Resolvers **MUST** reject an entry whose proof fails *any* check. A structurally-valid signature over a *different* cryptosuite than allowed by the active `method` parameter **MUST NOT** be accepted.
 
-The authorized verification keys for `did:webvh` are the [[ref: multikey]]-formatted
-public keys in the **active** `updateKeys` list from the `parameters` property of
-the [[ref: log entries]]. Any of the authorized verification keys may be referenced
-in the [[ref: Data Integrity]] proof.
+**More than one proof.** As noted in [The DID Log File](#the-did-log-file),
+an entry's `proof` array can contain more than one proof, as
+[[ref: Data Integrity]] has always permitted. A [[ref: DID Controller]]
+might, for example, sign entries with both an Ed25519 key and an
+[[ref: ML-DSA]] key, so that the DID is protected by a post-quantum proof
+while verifiers that support only `eddsa-jcs-2022` can still check the
+Ed25519 one. Each proof is separate, with its own key; this specification
+does not use composite signatures, in which a single signature combines two
+algorithms. The requirements in this section apply to each proof, and a key
+**MUST NOT** sign more than one of an entry's proofs. See [Post Quantum
+Attacks](#post-quantum-attacks) for what an entry signed with both key types
+does and does not protect against.
 
-For the first [[ref: log entry]] the **active** `updateKeys` list is the one in
-that first [[ref: log entry]].
+The keys authorized to sign an entry are never listed in the
+[[ref: parameters]]. Instead, the DID commits to them by hash, and each key is
+revealed only in the proofs it signs. The authorized keys for an entry are:
 
-A resolver of the DID **MUST** verify the signature and the key used for signing
-each [[ref: DID Log]] entry **MUST** be one from the list of active
-`updateKeys`. If not, terminate the resolution process with an error.
+- **First entry:** the [[ref: multikeys]] in the signing key string from
+  which the [[ref: SCID]] is generated, as verified in [Verify
+  SCID](#verify-scid).
+- **Every later entry:** each [[ref: multikey]] whose hash, calculated as
+  defined in [Next Key Hash Generation and
+  Verification](#next-key-hash-generation-and-verification), is in the active
+  `nextKeyHashes` before the entry: the value set by the most
+  recent earlier entry that set it.
+- **An entry that upgrades a DID from v1.0:** as defined in [Upgrading from
+  v1.0 to v1.1](#upgrading-from-v10-to-v11).
+
+A key whose hash remains in the active `nextKeyHashes` can sign any number
+of entries. The [[ref: used keys]] of a DID are the keys that have signed a
+proof on any of its entries and, for a DID upgraded from v1.0, the keys in the
+`updateKeys` of every v1.0 entry. Once a key is a used key, its hash **MUST
+NOT** appear in any `nextKeyHashes` set afterwards, including in the entry it
+signs. So a key can keep signing entries only while the list in which it was
+committed remains in effect: when the [[ref: DID Controller]] sets a new list,
+it rotates away from that key for good.
+
+A resolver of the DID **MUST** verify the signature of each proof on each
+[[ref: DID Log]] entry, and the key that signed each proof **MUST** be an
+authorized key for that entry. A resolver **MUST** keep the used keys (or
+their hashes) while processing the log, and **MUST** reject an entry that
+sets `nextKeyHashes` to a list containing the hash of a used key. If either
+check fails, terminate the resolution process with an error. If the active
+`nextKeyHashes` is `[]`, every signature fails the first check, so
+no entry can follow.
+
+##### Post-Quantum Proofs
+
+Once an entry has a proof that uses a post-quantum cryptosuite, as
+identified in the [parameters](#didwebvh-did-method-parameters), every later
+entry **MUST** also have at least one proof that uses a post-quantum
+cryptosuite; otherwise, terminate the resolution process with an error.
+Resolvers **MUST** track, while processing the log, whether an earlier entry
+had a post-quantum proof. As with the `method` version, a DID cannot go
+back: once a [[ref: DID Controller]] signs an entry with a post-quantum key,
+it has to sign every later entry with at least one. To keep the DID
+updatable, the [[ref: DID Controller]] therefore keeps the hash of at least
+one post-quantum key in the active `nextKeyHashes`, since an entry that
+can be signed only by other keys can have no valid next entry.
+
+This rule applies to the proofs on [[ref: log entries]], not to
+[[ref: witness]] proofs. It refers to cryptosuites by whether they are
+post-quantum, not by name, so that it continues to apply as cryptosuites are
+added to later versions of this specification. See [Post Quantum
+Attacks](#post-quantum-attacks) for why it is needed.
+
+##### Key Types and Encodings
+
+Each key that signs a proof, whether on a [[ref: log entry]] or a
+[[ref: witness]] proof, **MUST** be of a type permitted by the version of
+this specification in effect for the [[ref: log entry]] the proof applies
+to, as listed in the [parameters](#didwebvh-did-method-parameters). Its
+[[ref: multikey]] **MUST** use the encoding defined for its key type, as
+follows, so that each key has exactly one [[ref: multikey]] string. The same
+string is used in the signing key string of the [[ref: SCID]], in the input
+to a `nextKeyHashes`, `verificationHash` or witness `id` hash, and as the body
+of the [[ref: did:key]] DID in a proof's `verificationMethod`.
+
+- **Ed25519:** the `ed25519-pub` multicodec header (`0xed01`) and the
+  32-byte public key, encoded as [[ref: base58btc]] with the `z`
+  [[ref: multibase]] prefix, as defined in [[spec:di-eddsa-v1.0]]. Such a
+  [[ref: multikey]] begins `z6Mk`.
+- **[[ref: ML-DSA]]-44:** the `mldsa-44-pub` multicodec header (`0x9024`)
+  and the 1,312-byte public key, encoded as base64url with no padding and the
+  `u` [[ref: multibase]] prefix, as defined in [[spec:di-quantum-resistant]].
+  Such a [[ref: multikey]] begins `ukC`.
+- **[[ref: ML-DSA]]-65:** the `mldsa-65-pub` multicodec header (`0x9124`)
+  and the 1,952-byte public key, encoded as base64url with no padding and the
+  `u` [[ref: multibase]] prefix, as defined in [[spec:di-quantum-resistant]].
+  Such a [[ref: multikey]] begins `ukS`.
+- **[[ref: ML-DSA]]-87 (pending):** the encoding will be as defined in
+  [[spec:di-quantum-resistant]] when the `mldsa87-jcs-2024` cryptosuite is
+  defined there.
+
+How a proof identifies its signing key is defined in [Proof Verification
+Methods](#proof-verification-methods).
 
 The `did:webvh` Implementation Guide contains further discussion on the management
 of keys authorized to update the DID.
 
-The **active** `updateKeys` for subsequent [[ref: entries]] depends on whether [[ref: Pre-Rotation]] is active or not.
+::: note
+**Why the first entry's signing keys are bound into the SCID.** The proof of
+an entry is not part of the input to the [[ref: SCID]] or the
+[[ref: entry hash]], so on its own it does not bind who signed the first
+entry. The [[ref: SCID]] already fixes the content of the first entry,
+including the `nextKeyHashes` that authorize later entries. Binding the
+signing keys as well lets the first entry's proofs be verified against keys
+fixed by the DID itself, so that a party that knows the first entry cannot
+re-sign it with a key of its own, and it fixes which keys are
+[[ref: used keys]] from the start. Using the signing keys as the
+`versionId` input to the [[ref: SCID]] achieves this without listing them in
+the [[ref: parameters]]. Binding every signing key, rather than one, means
+that no proof can be added to or removed from the first entry. Later entries
+need no such binding: the keys that sign each one are fixed by the hashes in
+the active `nextKeyHashes`, which are covered by the chain of
+[[ref: entry hashes]].
+:::
 
-##### No Key Prerotation
+##### Proof Verification Methods
 
-For all subsequent [[ref: entries]], the **active** list
-is the most recent `updateKeys` **before** the [[ref: log entry]] to be verified. Thus,
-the general case is that each [[ref: log entry]] is signed by the keys from the
-**previous** [[ref: log entry]]. Once a [[ref: log entry]] containing an `updateKeys` list is
-published, that `updateKeys` becomes the active list, and previous
-`updateKeys` are ignored.
+Each [[ref: Data Integrity]] proof on a [[ref: log entry]], and each
+[[ref: witness]] proof, is created and signed with a `verificationMethod`
+that identifies the signing key. The `verificationMethod` **MUST** be the
+identifier of the verification method of the key's [[ref: did:key]] DID,
+exactly as defined by the [[ref: did:key]] specification: the `did:key` DID
+whose method-specific identifier (the **body** of the DID) is the key's
+[[ref: multikey]], followed by `#` and the fragment that the
+[[ref: did:key]] specification defines for the key type:
 
-##### Pre-rotation
+- **Ed25519:** the fragment is the [[ref: multikey]] itself, as in v1.0:
+  `did:key:z6Mk...#z6Mk...`, where the body and the fragment are
+  byte-for-byte equal.
+- **[[ref: ML-DSA]]:** the fragment is the fixed string `vm`:
+  `did:key:ukC...#vm` for ML-DSA-44 and `did:key:ukS...#vm` for ML-DSA-65.
+  The large public key is therefore not repeated in the fragment.
 
-For all subsequent [[ref: entries]], the **active** list
-is the `updateKeys` from the  **current** [[ref: log entry]] to be verified. Thus,
-the general case is that each [[ref: log entry]] is signed by the keys from the
-**current** [[ref: log entry]].
+Resolvers **MUST** reject a proof whose `verificationMethod` is in any other
+form, such as a bare [[ref: multikey]] or a `did:key` DID URL with a
+different fragment. Resolvers **MUST** obtain the public key by decoding the
+body of the `did:key` DID, and **MUST NOT** obtain it from any other source.
+
+**Identifying a key by its hash.** To avoid repeating a large public key in
+every proof it signs, a proof on a [[ref: log entry]], other than the first
+entry, **MAY** be stored in the [[ref: DID Log]] with a `verificationHash`
+in place of its `verificationMethod`. For example:
+
+```json
+"verificationHash": "QmZreDcjvWEpyRFznQeExWNCsvMLk5i59AcRJJuQC8UodJ"
+```
+
+The signing key **MUST** be a [[ref: revealed key]]: a key identified by the
+`verificationMethod` of a proof on an earlier [[ref: log entry]] of the DID,
+whether that entry was processed under v1.0 or v1.1. A [[ref: witness]] proof
+**MUST NOT** have a `verificationHash`. To create a proof with a
+`verificationHash`, the [[ref: DID Controller]]:
+
+1. Creates and signs the [[ref: Data Integrity]] proof with its
+   `verificationMethod`, as above.
+2. Removes the `verificationMethod` property from the signed proof, and adds
+   a `verificationHash` property whose value is the hash of the signing key's
+   [[ref: multikey]], calculated as defined in [Next Key Hash Generation and
+   Verification](#next-key-hash-generation-and-verification).
+
+The signature is always over the proof with its `verificationMethod`, so a
+resolver restores the `verificationMethod` before verifying the proof. A
+resolver **MUST** keep the [[ref: revealed keys]], and the hash of each,
+while processing the [[ref: DID Log]]. Before verifying a proof that has a
+`verificationHash`, the resolver **MUST**:
+
+1. Find the [[ref: revealed key]] whose hash, calculated with the hash
+   algorithm identified by the `verificationHash` [[ref: multihash]], is the
+   `verificationHash`. That hash algorithm **MUST** be one permitted by the
+   version of this specification in effect. If there is no such key,
+   terminate the resolution process with an error.
+2. Remove the `verificationHash` property from the proof, and add a
+   `verificationMethod` property whose value is the identifier of the
+   verification method of that key's [[ref: did:key]] DID, as defined above.
+
+The proof is then verified as any other proof, including that its key is an
+authorized key for the entry. A proof that has both a `verificationMethod`
+and a `verificationHash`, or neither, **MUST** be rejected.
+
+Proofs on [[ref: log entries]] processed under v1.0, and the
+[[ref: witness]] proofs on those entries, do not use `verificationHash`, and
+their `verificationMethod` is as defined in [[spec:didwebvh-v1.0]].
+
+::: note
+**Why `verificationHash`.** Post-quantum keys and signatures are large. An
+[[ref: ML-DSA]]-44 public key is about 1,750 characters as a
+[[ref: multikey]], and an ML-DSA-65 public key about 2,600. A post-quantum
+key can safely sign many entries while its hash remains in the active
+`nextKeyHashes`, and repeating the key in each of those proofs would add
+significant size to the [[ref: DID Log]]. With `verificationHash`, the key
+appears in the log once, in the first proof it signs, and each later proof
+refers to it by the same 46-character hash that authorizes it in
+`nextKeyHashes`.
+
+ML-DSA signatures are also large: 2,420 bytes (ML-DSA-44) and 3,309 bytes
+(ML-DSA-65). An ML-DSA proof therefore adds roughly 5 to 7 KB with a
+`verificationMethod`, and roughly 3.5 to 5 KB with a `verificationHash`,
+compared with a few hundred bytes for an Ed25519 proof. A
+[[ref: DID Controller]] using ML-DSA keys, and especially several proofs or
+[[ref: witnesses]] per entry, should expect correspondingly larger files.
+
+The proofs on a [[ref: log entry]] are not part of the input to its
+[[ref: entry hash]] or the [[ref: SCID]], so the form in which a proof is
+stored does not affect either.
+
+`verificationHash` is not used in [[ref: witness]] proofs because the witness
+proofs file is pruned (see [The Witness Proofs File](#the-witness-proofs-file)),
+so a proof that revealed a witness's key might not be kept.
+:::
 
 #### DID Portability
 
@@ -988,30 +1297,32 @@ DIDDoc to one that resolves to a different HTTPS URL if the following conditions
 
 When using portability, a `did:webvh` identifier may include a domain component that was never actually used to host its DID Log before being "moved" to a domain under the [[ref: DID Controller]]’s control. This creates a potential for misleading claims of association with the original domain. Resolvers and clients of resolvers **MUST** ignore any prior domain components when evaluating the history or trustworthiness of a `did:webvh` DID; only the current hosting location and its associated verifiable history are relevant. In addition, the [whois](#did-url-whois-linkedvp-service) DID URL capability can be used to obtain attestations about the DID and [[ref: DID Controller]] from relevant authorities.
 
-#### Pre-Rotation Key Hash Generation and Verification
+#### Next Key Hash Generation and Verification
 
-Pre-rotation requires a [[ref: DID Controller]] to commit to the authorization
-keys that will be used ("rotated to") in the next [[ref: log entry]] for updating the [[ref: DIDDoc]]. The purpose
-of committing to future keys is that if the currently authorized keys are
-compromised by an attacker, the attacker should not be able to take control of
-the DID by using the compromised keys to rotate to new keys the attacker
-controls. Assuming the attacker has not also compromised the committed key
-pairs, they cannot rotate the authorization keys without detection. See the
-non-normative section about [Using Pre-Rotation Keys](https://didwebvh.info/latest/implementers-guide/prerotation-keys/)
-in the `did:webvh` Implementer's Guide for additional guidance.
+The `nextKeyHashes` [[ref: parameter]] lists the hashes of the keys
+authorized to sign later [[ref: log entries]]. A key is revealed only when it
+signs an entry, in the proof's `verificationMethod`; the
+[[ref: parameters]] carry only its hash. This has two benefits:
 
-As described in the [parameters](#didwebvh-did-method-parameters) section of
-this specification, a [[ref: DID Controller]] **MAY** include the [[ref: parameter]]
-`nextKeyHashes` with a non-empty list in any [[ref: DID log entry]] to activate
-the [[ref: pre-rotation]] feature. When [[ref: pre-rotation]] is active, all
-[[ref: multikey]] representations of the public keys in the `updateKeys` [[ref: parameters]] property in other than the initial version of the [[ref: DID log entry]] **MUST** have their hash in the `nextKeyHashes` array from the previous
-[[ref: DID log entry]]. If not, terminate the resolution process with an error.
+- **Size.** A hash is 46 characters, where an [[ref: ML-DSA]] public key is
+  1,750 or more as a [[ref: multikey]]. With post-quantum keys, this keeps
+  the [[ref: DID Log]] considerably smaller than listing the keys would. A
+  [[ref: DID Controller]] can commit to a post-quantum key once and use it
+  for as many entries as it wants, and proofs after the first one the key
+  signs can identify it by the same hash (see [Proof Verification
+  Methods](#proof-verification-methods)).
+- **Keys hidden until used.** An attacker that learns a revealed public key
+  cannot learn a committed key from its hash. A [[ref: DID Controller]] that
+  sets a new `nextKeyHashes` in each entry therefore has the keys for the next
+  entry hidden until they are used. This matters for Ed25519 keys, whose
+  private keys a quantum computer is expected to be able to calculate from the
+  public key, which is why an entry with no post-quantum proof **SHOULD** set a
+  new `nextKeyHashes` (see [Post Quantum Attacks](#post-quantum-attacks)).
 
-A [[ref: DID Controller]] may turn off the use of pre-rotation by setting the
-[[ref: parameter]] `nextKeyHashes` to `[]` (empty array) in any [[ref: DID log entry]]. If
-there is an active set of `nextKeyHashes` at the time, the pre-rotation
-requirements remain in effect for the [[ref: DID Log entry]]. The subsequent
-[[ref: DID Log entry]] **MUST** use the non-pre-rotation rules.
+v1.0 of this specification made `nextKeyHashes` optional and called its use
+*key pre-rotation*. In v1.1, `nextKeyHashes` is how every key is authorized,
+and this specification does not use that term. See [Upgrading from v1.0 to
+v1.1](#upgrading-from-v10-to-v11).
 
 To create a hash to be included in the `nextKeyHashes` array, the [[ref: DID Controller]] **MUST** execute the following process for each possible future
 authorization key.
@@ -1019,8 +1330,11 @@ authorization key.
 1. Generate a new key pair. The key type **MUST** be one that can be used as a
    `did:webvh` authorization key.
 2. Generate a [[ref: multikey]] representation of the public key of the new key
-   pair.
-3. Calculate the hash string as `base58btc(multihash(multikey))`, where:
+   pair, using the encoding defined for its key type in [Key Types and
+   Encodings](#key-types-and-encodings). The hash is calculated over the
+   [[ref: multikey]] string exactly as it appears in the body of the
+   [[ref: did:key]] DID in a proof's `verificationMethod`.
+3. Calculate the hash string as `base58btc(multihash(multikey, <hash algorithm>))`, where:
    1. `multikey` is the [[ref: multikey]] representation of the public key from Step 2.
    2. `multihash` is an implementation of the [[ref: multihash]] specification.
       Its output is a hash of the input using the associated `<hash algorithm>`,
@@ -1033,34 +1347,35 @@ authorization key.
       Its output is the base58 encoded string of its input.
 4. Insert the calculated hash into the `nextKeyHashes` array being built up within
    the [[ref: parameters]] property.
-5. The generated key pair **SHOULD** be safely stored so that it can be used in
-   the next [[ref: log entry]] to become a DID authorization key. At that time, the
-   [[ref: multikey]] representation of the public key will be inserted into the
-   `updateKeys` property in the [[ref: parameters]] and the private key can be used to sign the [[ref: log entry]]'s DID update authorizations
-   proofs.
+5. The generated key pair **SHOULD** be safely stored so that it can be used
+   to sign a later [[ref: log entry]].
 
 A [[ref: DID Controller]] **MAY** include extra entries (for keys or just random
-strings) in a `nextKeyHashes` array.
+strings) in a `nextKeyHashes` array. A `nextKeyHashes` array **MUST NOT**
+include the hash of a [[ref: used key]], including a key that signs the entry
+in which the array is set.
 
-After rotating from a pre‑rotation public key, the corresponding private key
-**SHOULD** be treated as **spent** and **securely destroyed**. Reusing a
-revealed pre‑rotation key is strongly discouraged because it weakens the
-intended containment and forward‑security properties of pre‑rotation.
+Once a new `nextKeyHashes` that does not include a key's hash is in effect,
+the key can never sign again. Its private key **SHOULD** then be **securely
+destroyed**, so that it cannot be misused if the key store is later
+compromised.
 
-When processing other than the first [[ref: DID log entry]] where
-[[ref: pre-rotation]] feature is active, a `did:webvh` resolver **MUST**:
+When processing a [[ref: DID log entry]], a `did:webvh` resolver **MUST**:
 
-1. For each [[ref: multikey]] in the `updateKeys` property in the `parameters` of
-   the [[ref: log entry]], calculate the hash and hash algorithm for the [[ref: multihash]]
-   [[ref: multikey]].
-2. The hash algorithm **MUST** be one listed in the
-   [parameters](#didwebvh-did-method-parameters) defined by the version of the
-   `did:webvh` specification being used by the [[ref: DID Controller]].
-3. The resultant hash **MUST** be in the `nextKeyHashes` array from the previous [[ref: log entry]] prior to
-   being processed. If not, terminate the resolution
-   process with an error.
-4. A new `nextKeyHashes` list **MUST** be in the `parameters` of the [[ref: log entry]]
-   currently being processed. If not, terminate the resolution process with an error.
+1. For the first entry, confirm that `nextKeyHashes` is present in its
+   [[ref: parameters]].
+2. For an entry other than the first, for each key that signed one of the
+   entry's proofs, calculate the hash of the key's [[ref: multikey]], as
+   defined in step 3 above, using a hash algorithm listed in the
+   [parameters](#didwebvh-did-method-parameters) for the version of this
+   specification in effect, and confirm that the hash is in the active
+   `nextKeyHashes` before the entry (or, for an entry that
+   upgrades a DID from v1.0, as defined in [Upgrading from v1.0 to
+   v1.1](#upgrading-from-v10-to-v11)).
+3. If the entry sets `nextKeyHashes`, confirm that no hash in it is the hash
+   of a [[ref: used key]], including the keys that signed the entry.
+
+If any of these checks fails, terminate the resolution process with an error.
 
 #### DID Witnesses
 
@@ -1082,7 +1397,7 @@ which the [[ref: DID Log]] is published.
 
 ##### Witness Lists
 
-The list of DIDs that witness DID updates is defined in the `witness`
+The list of witnesses for DID updates is defined in the `witness`
 parameter, as described in the [Parameters](#didwebvh-did-method-parameters)
 section of this specification. After the first `witness` parameter has been set
 to other than `{}` (empty object) in a [[ref: DID log entry]], and while there
@@ -1092,15 +1407,28 @@ valid proofs associated with each [[ref: DID log entry]] before the [[ref: DID l
 Once the `witness` attribute set to `{}` becomes active, updates to the DID are
 not [[ref: witnessed]].
 
-##### Witness DIDs and Reputation
+##### Witness Identification and Reputation
 
-Since `did:webvh` witness DIDs must be `did:key` DIDs, there is not an
-explicitly published identifier for each witness. If there is a need in an ecosystem
-to identify who the witnesses are, a mechanism should be defined by the
-governance of the ecosystem, such as the entry of the DID in a trust registry.
-Such mechanisms are outside the scope of this specification.
+A `did:webvh` witness is identified in the `witness` [[ref: parameter]] by
+the hash of its public key, calculated as for `nextKeyHashes`, and not by a
+DID. There is no published identifier that says who each witness is. If there
+is a need in an ecosystem to identify who the witnesses are, a mechanism
+should be defined by the governance of the ecosystem, such as listing the
+witnesses' keys or key hashes in a trust registry. Such mechanisms are
+outside the scope of this specification.
 
-When a [[ref: did:key]] DID is used in any `did:webvh` context — as a witness `id`, as a `verificationMethod` controller, or as an `assertionMethod` reference in a [[ref: Data Integrity]] proof — the [[ref: did:key]] specification **MUST** be followed. Notably, the multibase value in the method-specific identifier (the **body** of the DID) **MUST** equal the multibase value in any fragment identifier (if present) that references the lone verification method within the DID. For `did:key:z6MkABC...#z6MkABC...`, body and fragment **MUST** be byte-for-byte equal. Verifiers **MUST** reject any reference where they differ, because the body authoritatively defines the public key while the fragment is the Verification Method id; permitting divergence would let an attacker claim a proof was made by `did:key:A` while actually signing with `did:key:B`.
+Because each witness `id` is the hash of the witness's public key, and not
+the key itself, the key is not revealed until the first proof by that
+witness, whose `verificationMethod` is the key's [[ref: did:key]]
+verification method, is published in the witness proofs file.
+
+A `witness` [[ref: parameter]] set in a [[ref: log entry]] processed under
+v1.0 identifies each witness by a `did:key` DID instead. Such a list remains
+active after a DID is upgraded to v1.1, until it is replaced, as defined in
+[Upgrading from v1.0 to v1.1](#upgrading-from-v10-to-v11). When a `did:key`
+DID is used as a witness `id`, the [[ref: did:key]] specification **MUST**
+be followed, and its public key is the [[ref: multikey]] that is the
+method-specific identifier (the **body**) of the DID.
 
 ##### The `witness` Parameter
 
@@ -1113,7 +1441,7 @@ has the following data structure:
   "threshold": n,
   "witnesses" : [
       {
-         "id": "<did:key DID of witness>"
+         "id": "<hash of the witness multikey>"
       }
    ]
 }
@@ -1124,11 +1452,36 @@ where:
 
 - `threshold`: a positive integer (JSON number, no fractional part, value ≥ 1) that **MUST** be attained or surpassed by the count of **distinct** verified [[ref: witness]] approvals for a [[ref: DID log entry]] to be considered approved. The `threshold` **MUST** be between 1 and the number of **distinct** `witnesses[].id` values, inclusive. A `witness` parameter where `threshold` is missing, non-integer, < 1, or > count(distinct ids) **MUST** be rejected; resolvers **MUST NOT** silently coerce a malformed `witness` to "no witnesses" — they **MUST** terminate resolution with an error.
 - `witnesses`: the array of [[ref: witnesses]] that **MUST** be non-empty, with each entry including the field:
-  - `id`: (required) the DID of the witness. The DID **MUST** be a `did:key` DID and **MUST** be unique within the array (compared byte-for-byte after Unicode NFC normalisation). Each `id` contributes at most one approval to threshold counting, regardless of how many proofs are attributed to it.
-  - The `did:key` used as a witness `id` **MUST** decode to a public key compatible with one of the cryptosuites listed in the
-   [parameters](#didwebvh-did-method-parameters) defined by the version of the
-   `did:webvh` specification being used by the [[ref: DID Controller]] based on the active
-   `method` [[ref: parameters]] property. A witness `id` whose body decodes to a key of any other type **MUST** be rejected at parameter-validation time — not at signature-verification time — so an invalid witness configuration cannot ever take effect.
+  - `id`: (required) the hash of the witness's public key, calculated from
+    the key's [[ref: multikey]] as defined in step 3 of [Next Key Hash
+    Generation and Verification](#next-key-hash-generation-and-verification),
+    using a hash algorithm permitted by the version of this specification in
+    effect for the [[ref: log entry]]. Each `id` **MUST** be unique within the
+    array (compared byte-for-byte). Each `id` contributes at most one approval
+    to threshold counting, regardless of how many proofs are attributed to it.
+  - A `witness` [[ref: parameter]] whose `id` values are not all such hashes
+    **MUST** be rejected. As the `id` is a hash, the type of a witness's key
+    is checked when the witness's proofs are verified, as defined in [Proof
+    Verification Methods](#proof-verification-methods), and a proof signed by
+    a key of a type not permitted is not counted.
+  - In a `witness` [[ref: parameter]] set in a [[ref: log entry]] processed
+    under v1.0, each `id` is a `did:key` DID instead, as defined in
+    [[spec:didwebvh-v1.0]]. See [Witness Identification and
+    Reputation](#witness-identification-and-reputation).
+
+A [[ref: witness]] proof is attributed to the entry in the active
+`witnesses` array that its signing key matches. The signing key is the
+[[ref: multikey]] in the `did:key` DID of the proof's `verificationMethod`
+(see [Proof Verification Methods](#proof-verification-methods)), and it
+matches an
+entry when:
+
+- the entry's `id` is a hash, and the hash of the signing key, calculated
+  with the hash algorithm identified in the `id`'s [[ref: multihash]], is
+  equal to the `id`; or
+- the entry's `id` is a `did:key` DID (in a list set under v1.0), and the
+  signing key is byte-for-byte equal to the [[ref: multikey]] in the body of
+  that DID.
 
 ##### Witness Threshold Algorithm
 
@@ -1137,7 +1490,7 @@ of a new version of the DID. To determine if the [[ref: threshold]] has been
 met, participants **MUST**:
 
 1. Verify each [[ref: Data Integrity]] proof in `did-witness.json` for the relevant `versionId` independently.
-2. Attribute each verified proof to a witness `id` from the **active** `witnesses` list. Proofs that cannot be attributed (the proof's key does not belong to any listed witness) **MUST** be discarded.
+2. Attribute each verified proof to a witness `id` from the **active** `witnesses` list, as defined in [The `witness` Parameter](#the-witness-parameter). Proofs that cannot be attributed (the proof's key does not match any listed witness) **MUST** be discarded.
 3. Form the set of **distinct** attributed `id` values. The threshold check applies to the size of this set, not to the raw proof count.
 4. If `|set| ≥ threshold`, the update is "[[ref: witnessed]]"; otherwise resolution **MUST** terminate with an error.
 
@@ -1179,10 +1532,11 @@ Where:
    `did:webvh` specification being used by the [[ref: DID Controller]] based on the active
    `method` [[ref: parameters]] property, and the `proofPurpose` set to `assertionMethod`.
 
-Because a witness `id` is a `did:key` DID, the verification key is fully determined by decoding the `did:key` body — no DID resolution is required and no `verificationMethod` lookup is permitted. Resolvers verifying a witness proof **MUST**:
+The verification key of a witness proof is fully determined by decoding the body of the `did:key` DID in the proof's `verificationMethod` — no DID resolution is required. Resolvers verifying a witness proof **MUST**:
 
-1. Parse the proof's `verificationMethod` as `did:key:<multibase>#<multibase>` and recover the public key by decoding the body multibase per the [[ref: did:key]] specification.
-2. Verify the signature using **only** that key. Resolvers **MUST NOT** dereference the witness DID for a key, **MUST NOT** consult any other key store, and **MUST NOT** accept a proof whose body multibase decodes to a key structurally invalid for the cryptosuites mandated by the active `method`.
+1. Confirm that the proof has a `verificationMethod`, and not a `verificationHash`, in the form defined for the key type in [Proof Verification Methods](#proof-verification-methods), and recover the public key by decoding the body multibase per the [[ref: did:key]] specification.
+2. Verify the signature using **only** that key. Resolvers **MUST NOT** dereference the `did:key` DID for a key, **MUST NOT** consult any other key store, and **MUST NOT** accept a proof whose body multibase decodes to a key structurally invalid for the cryptosuites mandated by the active `method`.
+3. Attribute the proof to a witness by matching that key to a witness `id`, as defined in [The `witness` Parameter](#the-witness-parameter).
 
 A valid proof from a [[ref: witness]] carries the implication that **ALL** prior
 [[ref: DID Log entries]] are also approved by that witness. To maintain a
@@ -1222,7 +1576,8 @@ The following process is used to witness a DID version update:
   - The meaning of "approve" for any given implementation is outside the scope of this specification.
 - If the verification is successful and approval granted, the [[ref: witness]]
   creates and sends to the [[ref: DID Controller]] a [[ref: Data Integrity]]
-  proof signed using the [[ref: witness]]'s `did:key` DID.
+  proof signed with the [[ref: witness]]'s key, with the key's
+  [[ref: did:key]] verification method as the `verificationMethod`.
   - The specification leaves to implementers how [[ref: witness]] proofs are
     conveyed to the [[ref: DID Controller]].
 - The [[ref: DID Controller]] **MUST** add the proof to the record for
@@ -1246,7 +1601,7 @@ A `did:webvh` resolver **MUST** verify that all [[ref: DID Log entries]] that ha
 
 For each witness proof, the resolver **MUST** extract `verificationMethod` and confirm that:
 
-1. It is a valid, [[ref: did:key]] specification-compliant DID URL of the form `did:key:<multibase>#<multibase>` where body and fragment multibases are byte-equal (see [`did:key` body/fragment check](#witness-dids-and-reputation)).
+1. It is the [[ref: did:key]] verification method of a key of a permitted type, as defined in [Proof Verification Methods](#proof-verification-methods), and the key matches a witness in the active `witnesses` list, as defined in [The `witness` Parameter](#the-witness-parameter). For a proof on a [[ref: log entry]] processed under v1.0, the `verificationMethod` is instead checked as defined in [[spec:didwebvh-v1.0]].
 2. No previously verified proof was found in the witnesses array for the same `versionId` and `id` (one count per witness per entry).
 
 A proof failing either requirement **MUST** be discarded from threshold counting.
