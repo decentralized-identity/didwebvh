@@ -54,7 +54,8 @@
                 "nextKeyHashes": {
                     "type": "array",
                     "items": {
-                        "type": "string"
+                        "type": "string",
+                        "pattern": "^[1-9A-HJ-NP-Za-km-z]+$"
                     },
                     "uniqueItems": true
                 },

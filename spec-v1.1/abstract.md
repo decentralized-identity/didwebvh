@@ -20,9 +20,10 @@ limitations as a long-lasting DID. `did:webvh` features include:
 - [[ref: DIDDoc]] updates contain a proof signed by the [[ref: DID Controller's]] *authorized* to
   update the DID.
 - Keys authorized to update the DID are committed to by hash and revealed only
-  when used, keeping the [[ref: DID log]] compact with large post-quantum keys,
-  and, when the keys are rotated with each update, preventing the loss of
-  control of a DID in cases where an active private key is compromised.
+  when used, keeping the [[ref: DID log]] compact with large post-quantum keys.
+  When the DID Controller rotates the keys in every update, a compromised
+  private key of a key that has already signed cannot be used to take control
+  of the DID.
 - An optional mechanism for having collaborating [[ref: witnesses]]
   that approve of updates to the DID by a [[ref: DID Controller]] before publication.
 - Support for cryptographic agility through versioned specification upgrades,

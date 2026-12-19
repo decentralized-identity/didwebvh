@@ -57,7 +57,7 @@ Residual risks include:
   - While this can impact access to the DID Log and associated files, it does not compromise the integrity of the log entries themselves, nor the verifiability of the DID.
 - Compromise of controller private keys.
   - A `did:webvh` [[ref: DID Controller]] can mitigate this risk by setting a new `nextKeyHashes` in each entry, so that the keys that can sign the next entry are committed to by hash and are not revealed until they are used (see [Next Key Hash Generation and Verification](#next-key-hash-generation-and-verification)). An attacker holding a compromised key that is no longer in the active `nextKeyHashes` cannot sign an entry.
-  - Keeping a key in the active `nextKeyHashes` after it has signed an entry, which v1.1 permits, extends the time during which a compromise of that key allows an attacker to sign entries. [[ref: DID Controllers]] **SHOULD** weigh this against the space saved by reusing large post-quantum keys, and **SHOULD** securely destroy the private keys of keys they have rotated away from.
+  - Keeping a key in the active `nextKeyHashes` after it has signed an entry, which v1.1 permits, extends the time during which a compromise of that key allows an attacker to sign entries. An attacker that steals the private key of such a key, including a post-quantum key, can sign an entry that sets a `nextKeyHashes` of the attacker's own, and so take control of the DID. [[ref: DID Controllers]] **SHOULD** weigh this against the space saved by reusing large post-quantum keys, and **SHOULD** securely destroy the private keys of keys they have rotated away from.
   - Additional good security practices **SHOULD** also be followed, such as using hardware security modules (HSMs) or secure enclaves for key storage, enforcing strong access controls, maintaining secure backups of critical keys, and performing regular key rotations.
 - Weaknesses in underlying cryptographic algorithms after deployment.
 - Misconfiguration of cache control or TTL values.
@@ -198,11 +198,14 @@ v1.1](#upgrading-from-v10-to-v11)):
   effect. Without that rule, an attacker could replace an entry signed with
   both key types with one signed by its Ed25519 key alone, because nothing
   fixes how many proofs, or which of the authorized keys, an entry has. Once
-  post-quantum proofs are required, an ML-DSA key can safely be kept in the active
-  `nextKeyHashes` and reused, saving the space of committing to and
-  revealing a new key for every entry. After the first proof it signs, later
-  proofs can identify it by its hash (see [Proof Verification
-  Methods](#proof-verification-methods)).
+  post-quantum proofs are required, an ML-DSA key can be kept in the active
+  `nextKeyHashes` and reused without exposing the DID to this attack, saving
+  the space of committing to and revealing a new key for every entry. After
+  the first proof it signs, later proofs can identify it by its hash (see
+  [Proof Verification Methods](#proof-verification-methods)). This addresses
+  only the quantum attack: while a key that has signed remains authorized,
+  theft of its private key still lets an attacker take control of the DID, as
+  described in [Residual Risks](#residual-risks).
 - **Entries that remain exposed.** The entries up to and including the
   first entry with a post-quantum proof remain exposed to the alternative
   entries described above, because each was authorized by an Ed25519 key

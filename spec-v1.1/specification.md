@@ -837,7 +837,7 @@ The following lists the [[ref: parameters]], their data types, and enumerated va
   - This property **MUST** appear in the first [[ref: log entry]].
   - It is **OPTIONAL** in later [[ref: log entries]]. If not set in a later [[ref: log entry]], the most recent prior value remains in effect, and a key whose hash is in it can sign any number of entries. A value set in an entry takes effect for the entries after it.
   - A value set in an entry **MUST NOT** contain the hash of a [[ref: used key]], including a key that signs that entry. A [[ref: DID Controller]] that wants to keep using a key therefore omits `nextKeyHashes`; any new list contains only hashes of keys that have not signed an entry.
-  - An entry that has no proof using a post-quantum cryptosuite **SHOULD** set a new `nextKeyHashes`, so that the key revealed in its proof cannot sign a later entry. This applies to entries signed only with `eddsa-jcs-2022`: a quantum computer is expected to be able to calculate the private key of an Ed25519 key from its public key, which is exposed once the key signs an entry. A post-quantum key can safely sign many entries, so an entry with a post-quantum proof can omit `nextKeyHashes`. See [Post Quantum Attacks](#post-quantum-attacks).
+  - An entry that has no proof using a post-quantum cryptosuite **SHOULD** set a new `nextKeyHashes`, so that the key revealed in its proof cannot sign a later entry. This applies to entries signed only with `eddsa-jcs-2022`: a quantum computer is expected to be able to calculate the private key of an Ed25519 key from its public key, which is exposed once the key signs an entry. A post-quantum key is not exposed to that attack, and can sign many entries, so an entry with a post-quantum proof can omit `nextKeyHashes`. A key that keeps signing remains exposed to the theft of its private key, as described in [Residual Risks](#residual-risks). See [Post Quantum Attacks](#post-quantum-attacks).
   - The process for generating the hashes and additional details for their use are defined in the [Next Key Hash Generation and Verification](#next-key-hash-generation-and-verification) section of this specification.
   - A [[ref: DID Controller]] **MAY** include hashes that are never used to sign an entry. Unused hashes are ignored.
   - The value **MAY** be an empty array (`[]`) to stop further updates, as no key is then authorized to sign a later entry. See the [deactivate](#deactivate-revoke) section of this specification for more details.
@@ -1288,8 +1288,9 @@ their `verificationMethod` is as defined in [[spec:didwebvh-v1.0]].
 **Why `verificationHash`.** Post-quantum keys and signatures are large. An
 [[ref: ML-DSA]]-44 public key is about 1,750 characters as a
 [[ref: multikey]], an ML-DSA-65 public key about 2,600, and an ML-DSA-87
-public key about 3,450. A post-quantum
-key can safely sign many entries while its hash remains in the active
+public key about 3,450. Unlike a key that can be broken by a quantum computer,
+a post-quantum key is not exposed to that attack, and can sign many entries
+while its hash remains in the active
 `nextKeyHashes`, and repeating the key in each of those proofs would add
 significant size to the [[ref: DID Log]]. With `verificationHash`, the key
 appears in the log once, in the first proof it signs, and each later proof
@@ -1299,9 +1300,10 @@ refers to it by the same 46-character hash that authorizes it in
 ML-DSA signatures are also large: 2,420 bytes (ML-DSA-44), 3,309 bytes
 (ML-DSA-65) and 4,627 bytes (ML-DSA-87). An ML-DSA proof therefore adds
 roughly 5, 7 or 10 KB, respectively, with a `verificationMethod`, and roughly
-3.5, 5 or 6.5 KB with a `verificationHash`, compared with a few hundred bytes for an Ed25519 proof. A
-[[ref: DID Controller]] using ML-DSA keys, and especially several proofs or
-[[ref: witnesses]] per entry, should expect correspondingly larger files.
+3.5, 5 or 6.5 KB with a `verificationHash`, compared with a few hundred bytes
+for an Ed25519 proof. A [[ref: DID Controller]] using ML-DSA keys, and
+especially several proofs or [[ref: witnesses]] per entry, should expect
+correspondingly larger files.
 
 The proofs on a [[ref: log entry]] are not part of the input to its
 [[ref: entry hash]] or the [[ref: SCID]], so the form in which a proof is
@@ -1375,8 +1377,11 @@ authorization key.
       prefixed with a hash algorithm identifier and the hash size.
    3. `<hash algorithm>` is the hash algorithm used by the [[ref: DID Controller]].
       The hash algorithm **MUST** be one listed in the
-      [parameters](#didwebvh-did-method-parameters) defined by the version of the
-      `did:webvh` specification being used by the [[ref: DID Controller]].
+      [parameters](#didwebvh-did-method-parameters) for the version of this
+      specification in effect for the [[ref: log entry]] that sets the
+      `nextKeyHashes`. The [[ref: multihash]] identifies the algorithm, so a
+      list remains usable after a later entry changes the version, even if
+      the new version no longer lists that algorithm.
    4. `base58btc` is an implementation of the [[ref: base58btc]] function.
       Its output is the base58 encoded string of its input.
 4. Insert the calculated hash into the `nextKeyHashes` array being built up within
@@ -1384,7 +1389,7 @@ authorization key.
 5. The generated key pair **SHOULD** be safely stored so that it can be used
    to sign a later [[ref: log entry]].
 
-A [[ref: DID Controller]] **MAY** include extra entries (for keys or just random
+A [[ref: DID Controller]] **MAY** include extra hashes (of keys or just of random
 strings) in a `nextKeyHashes` array. A `nextKeyHashes` array **MUST NOT**
 include the hash of a [[ref: used key]], including a key that signs the entry
 in which the array is set.
@@ -1400,14 +1405,17 @@ When processing a [[ref: DID log entry]], a `did:webvh` resolver **MUST**:
    [[ref: parameters]].
 2. For an entry other than the first, for each key that signed one of the
    entry's proofs, calculate the hash of the key's [[ref: multikey]], as
-   defined in step 3 above, using a hash algorithm listed in the
-   [parameters](#didwebvh-did-method-parameters) for the version of this
-   specification in effect, and confirm that the hash is in the active
+   defined in step 3 above, using the hash algorithm identified by the
+   [[ref: multihash]] of each hash it is compared with, and confirm that the
+   hash is in the active
    `nextKeyHashes` before the entry (or, for an entry that
    upgrades a DID from v1.0, as defined in [Upgrading from v1.0 to
    v1.1](#upgrading-from-v10-to-v11)).
-3. If the entry sets `nextKeyHashes`, confirm that no hash in it is the hash
-   of a [[ref: used key]], including the keys that signed the entry.
+3. If the entry sets `nextKeyHashes`, confirm that each hash in it uses a
+   hash algorithm listed in the [parameters](#didwebvh-did-method-parameters)
+   for the version of this specification in effect for the entry, and that
+   no hash in it is the hash of a [[ref: used key]], including the keys that
+   signed the entry.
 
 If any of these checks fails, terminate the resolution process with an error.
 

@@ -88,14 +88,18 @@ remains a v1.0 DID, if either of the following applies:
      under v1.0. For the upgrading entry, that `updateKeys` plays the role
      that the keys bound into the [[ref: SCID]] play for the first entry of a
      v1.1 DID. The upgrading entry **MUST** set `nextKeyHashes` to a
-     non-empty value; otherwise no key is authorized to sign a later entry.
+     non-empty value. A resolver **MUST** reject an upgrading entry that
+     omits `nextKeyHashes` or sets it to `[]`: the v1.0 `[]` does not carry
+     forward into v1.1, where it would leave no key authorized to sign a
+     later entry.
    - **Empty `nextKeyHashes` has a different meaning.** In v1.0, setting
      `nextKeyHashes` to `[]` turns off the commitment to next keys, and the
      DID continues to be updated with the keys in `updateKeys`. In v1.1,
      `nextKeyHashes: []` stops all further updates, permanently. A
      [[ref: DID Controller]] **MUST NOT** set `nextKeyHashes` to `[]` in the
      upgrading entry, or in any later entry, unless it intends to stop
-     updates to the DID.
+     updates to the DID. This does not apply to an upgrading entry when the
+     `nextKeyHashes` in effect before it is empty, as described above.
    - **Used keys.** Every key in the `updateKeys` of any v1.0 entry is a
      [[ref: used key]], as is every key that signs the upgrading entry. Their
      hashes **MUST NOT** appear in a `nextKeyHashes` set in the upgrading
