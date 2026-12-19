@@ -78,7 +78,14 @@ are listed in the [Version Changelog](#didwebvh-version-changelog).
    permitted by [[ref: Data Integrity]], so nothing changes for existing
    DIDs.
 
-4. **Witnesses.** A `witness` [[ref: parameter]] set under v1.0 remains
+4. **Keys in proofs.** In v1.1, as in v1.0, the `verificationMethod` of a
+   proof is the signing key's [[ref: did:key]] verification method, so
+   nothing changes for Ed25519 keys. For ML-DSA keys, the fragment is `vm`
+   (`did:key:<multikey>#vm`), as defined by the [[ref: did:key]]
+   specification. See [Proof Verification
+   Methods](#proof-verification-methods).
+
+5. **Witnesses.** A `witness` [[ref: parameter]] set under v1.0 remains
    valid after the upgrade. Under v1.1, a [[ref: witness]] `id` can be the
    [[ref: did:key]] DID of an ML-DSA key, and a witness proof can use an
    ML-DSA cryptosuite. To have [[ref: witnesses]] use ML-DSA keys, the
@@ -86,7 +93,7 @@ are listed in the [Version Changelog](#didwebvh-version-changelog).
    them, in the upgrading entry or a later one. The rules for witness lists,
    thresholds and the witness proofs file are unchanged.
 
-5. **Log entry schema.** [[ref: Log entries]] from the upgrading entry
+6. **Log entry schema.** [[ref: Log entries]] from the upgrading entry
    onward can be validated against the v1.1 [log entry
    schema](https://raw.githubusercontent.com/decentralized-identity/didwebvh/refs/heads/main/schemas/v1.1/log_entry.json).
 
@@ -106,7 +113,10 @@ addition to the v1.0 processing rules, it:
 4. Decodes base64url (`u` prefix) [[ref: multikeys]] for ML-DSA keys,
    including in [[ref: did:key]] DIDs used as witness `id`s and in proof
    `verificationMethod`s, as defined in [Key Types and
-   Encodings](#key-types-and-encodings).
+   Encodings](#key-types-and-encodings), and checks that the fragment of
+   each `verificationMethod` is the one defined for the key type: `vm` for
+   ML-DSA keys, and the repeated [[ref: multikey]] for Ed25519 keys. See
+   [Proof Verification Methods](#proof-verification-methods).
 5. Tracks whether any entry has had a post-quantum proof, and from then on
    rejects an entry without one, as defined in [Post-Quantum
    Proofs](#post-quantum-proofs).

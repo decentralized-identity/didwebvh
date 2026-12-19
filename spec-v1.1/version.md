@@ -9,12 +9,18 @@ The following lists the substantive changes in each version of the specification
   - Adds the post-quantum [[ref: Data Integrity]] cryptosuites
     `mldsa44-jcs-2024` and `mldsa65-jcs-2024` [[spec:di-quantum-resistant]],
     for [[ref: ML-DSA]]-44 and ML-DSA-65 keys, alongside `eddsa-jcs-2022` for
-    Ed25519 keys, for both log entry proofs and witness proofs. Reserves
-    `mldsa87-jcs-2024`, for ML-DSA-87 keys, pending its definition. Each
+    Ed25519 keys, for both log entry proofs and witness proofs. Also adds
+    `mldsa87-jcs-2024`, for ML-DSA-87 keys, pending its addition to
+    [[spec:di-quantum-resistant]]. Each
     permitted cryptosuite is identified as post-quantum or not, and a proof's
     cryptosuite has to match its key type. See the
     [parameters](#didwebvh-did-method-parameters) and [Key Types and
     Encodings](#key-types-and-encodings).
+  - Follows the [[ref: did:key]] specification for the `verificationMethod`
+    of proofs signed by ML-DSA keys, `did:key:<multikey>#vm`, which does not
+    repeat the large public key in the fragment. The form for Ed25519 keys,
+    `did:key:<multikey>#<multikey>`, is unchanged. See [Proof Verification
+    Methods](#proof-verification-methods).
   - Notes that, as [[ref: Data Integrity]] has always permitted, a
     [[ref: log entry]] can have more than one proof, such as one Ed25519 and
     one post-quantum proof. See [The DID Log File](#the-did-log-file).
