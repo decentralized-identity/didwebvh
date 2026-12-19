@@ -974,7 +974,9 @@ Each entry in the [[ref: DID Log]] **MUST** include a [[ref: Data Integrity]] `p
    `method` [[ref: parameters]] property, and **MUST** be the one listed there
    for the type of the signing key.
 3. `proofPurpose` is `assertionMethod`,
-4. `verificationMethod` resolves to a [[ref: multikey]] that appears verbatim in the **active** `updateKeys`.
+4. `verificationMethod` is in the form defined in [Proof Verification
+   Methods](#proof-verification-methods), and the [[ref: multikey]] in the
+   body of its `did:key` DID appears verbatim in the **active** `updateKeys`.
 
 Resolvers **MUST** reject an entry whose proof fails *any* check. A structurally-valid signature over a *different* cryptosuite than allowed by the active `method` parameter **MUST NOT** be accepted.
 
@@ -1080,6 +1082,11 @@ Resolvers **MUST** reject a proof whose `verificationMethod` is in any other
 form, such as a bare [[ref: multikey]] or a `did:key` DID URL with a
 different fragment. Resolvers **MUST** obtain the public key by decoding the
 body of the `did:key` DID, and **MUST NOT** obtain it from any other source.
+
+Proofs on [[ref: log entries]] processed under v1.0, and the
+[[ref: witness]] proofs on those entries, have a `verificationMethod` as
+defined in [[spec:didwebvh-v1.0]]. As v1.0 permits only Ed25519 keys, that
+is the same form as above.
 
 ::: note
 Post-quantum keys and signatures are large. An [[ref: ML-DSA]] public key is
