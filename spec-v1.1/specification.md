@@ -239,6 +239,30 @@ After creation, each entry has (per the [[ref: JSON Lines]] specification) all
 extra whitespace removed, a `\n` character appended, and the result added to
 the [[ref: DID Log]] file for publication.
 
+**Size limits.** A [[ref: DID Log]] can grow large, especially when it has
+post-quantum proofs. So that a DID that one resolver can resolve is not refused by
+another because of the size of its files:
+
+- A resolver **MUST** accept a `did.jsonl` file of up to 20 MiB, and a
+  `did-witness.json` file of up to 1 MiB. It **MAY** accept larger files. Sizes
+  are those of the files as published, before any compression for transfer is
+  applied.
+- A resolver that refuses a file because it is larger than it accepts **MUST**
+  fail resolution, and **SHOULD** say why in the `problemDetails`.
+- A [[ref: DID Controller]] **SHOULD NOT** publish a `did.jsonl` file larger than
+  20 MiB, or a `did-witness.json` file larger than 1 MiB, and **SHOULD** serve
+  both files with HTTP compression ([[spec:rfc9110]] `Content-Encoding`, such as
+  `gzip`) to clients that accept it. Compression roughly halves the size of a
+  [[ref: DID Log]] with post-quantum proofs.
+
+::: note
+**Keeping a DID Log small.** An entry with an [[ref: ML-DSA]] proof is typically
+4 to 7 KB, plus the size of the [[ref: DIDDoc]], so a [[ref: DID Log]] has room for
+some thousands of entries. The `did-witness.json` file stays small if older proofs
+are removed, as described in [The Witness Proofs File](#the-witness-proofs-file).
+:::
+
+
 A more comprehensive description of how to create and update a [[ref: DID log entry]] is given in steps 4 - 6 of the [create DID](#create-register) section.
 
 Examples of [[ref: DID Logs]] and [[ref: DID log entries]] can be found in the

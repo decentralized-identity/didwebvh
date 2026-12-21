@@ -21,6 +21,11 @@ The following lists the substantive changes in each version of the specification
     repeat the large public key in the fragment. The form for Ed25519 keys,
     `did:key:<multikey>#<multikey>`, is unchanged. See [Proof Verification
     Methods](#proof-verification-methods).
+  - Requires resolvers to accept a `did.jsonl` file of up to 20 MiB and a
+    `did-witness.json` file of up to 1 MiB, measured before compression, in
+    place of a suggested 5 MiB cap, to allow for post-quantum proofs.
+    [[ref: DID Controllers]] keep within these sizes, and serve the files with
+    HTTP compression. See [The DID Log File](#the-did-log-file).
   - Notes that, as [[ref: Data Integrity]] has always permitted, a
     [[ref: log entry]] can have more than one proof, such as one Ed25519 and
     one post-quantum proof. See [The DID Log File](#the-did-log-file).
