@@ -94,7 +94,7 @@ A `did:webvh` resolver acts as an HTTP client on behalf of an untrusted DID stri
 3. **Case-insensitive port separator.** Per [[spec:rfc3986]] §2.1, both `%3A` and `%3a` **MUST** be recognized as a port separator.
 4. **Domain percent-encoding.** No other percent-encoding is permitted in the domain name.
 5. **Re-validate paths after decoding.** All path checks apply to decoded values. Percent-encoded traversal sequences (`%2E%2E`, `%2e%2e`) **MUST** be rejected after decoding.
-6. **Response size cap.** Enforce a max body size for both files; check `Content-Length` first; treat absence as grounds for a stricter cap or rejection. Suggested default: 5 MiB.
+6. **Response size cap.** Enforce a max size for both files, no smaller than the sizes in [Size limits](#the-did-log-file) (20 MiB for `did.jsonl`, 1 MiB for `did-witness.json`), terminating the transfer if it is exceeded regardless of any declared `Content-Length`. For a compressed response, the cap applies to the decompressed size, and decompression **MUST** stop as soon as it is exceeded. Check `Content-Length` first (for a compressed response, it is the compressed size); treat its absence as grounds for checking the size more strictly as the body is read.
 7. **Operation timeout.** Enforce a wall-clock timeout on the complete resolution. Suggested default: 30 s.
 8. **HTTPS only.** Reject any non-`https` scheme, including after a redirect.
 9. **No localhost in production.** Do not issue requests to `localhost`, `127.0.0.0/8`, `::1`, or names resolving to them. Test opt-ins off by default.
@@ -284,7 +284,7 @@ implementers auditing their own resolver implementations. An entry appearing
 here does not restate or replace the normative requirements defined in the
 verification algorithm in this specification.
 
-**Transport:** HTTPS only; no auto 3xx; reject IP literals before & after percent-decoding; reject private/loopback/link-local DNS resolutions in production; normalize percent-encoding case; validate path segments after decoding (`.`, `..`, `/`, `\`, NUL, leading/trailing whitespace); enforce max response size with `Content-Length` first; enforce a wall-clock timeout.
+**Transport:** HTTPS only; no auto 3xx; reject IP literals before & after percent-decoding; reject private/loopback/link-local DNS resolutions in production; normalize percent-encoding case; validate path segments after decoding (`.`, `..`, `/`, `\`, NUL, leading/trailing whitespace); enforce max response size (accepting at least 20 MiB for `did.jsonl` and 1 MiB for `did-witness.json`, measured after decompression) with `Content-Length` first; enforce a wall-clock timeout.
 
 **Log structure:** unbroken `1, 2, 3, ...` version sequence; strictly increasing UTC ISO8601 `versionTime`; every `versionTime` ≤ now (bounded skew); `entryHash` chain verified for every entry; `method` is an explicitly supported value (never silently downgraded).
 

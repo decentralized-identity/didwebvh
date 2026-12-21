@@ -55,6 +55,11 @@ The following lists the substantive changes in each version of the specification
   - Requires the `proof` of a log entry to be an array, even when it has only
     one proof. v1.0 describes `proof` as an array, but its schema also accepts
     a single proof object.
+  - Requires resolvers to accept a `did.jsonl` file of up to 20 MiB and a
+    `did-witness.json` file of up to 1 MiB, measured before compression, in
+    place of a suggested 5 MiB cap, to allow for post-quantum proofs.
+    [[ref: DID Controllers]] keep within these sizes, and serve the files with
+    HTTP compression. See [The DID Log File](#the-did-log-file).
   - Adds the post-quantum `mldsa44-jcs-2024` and `mldsa65-jcs-2024`
     [[ref: Data Integrity]] cryptosuites [[spec:di-quantum-resistant]], for
     [[ref: ML-DSA]]-44 and ML-DSA-65 keys, alongside `eddsa-jcs-2022` for
