@@ -85,6 +85,24 @@
           }
         },
         {
+          "didwebvh-v1.0": {
+            "href": "https://identity.foundation/didwebvh/v1.0/",
+            "title": "The did:webvh DID Method v1.0",
+            "rawDate": "2025-05-01",
+            "authors": [
+              "Stephen Curran",
+              "John Jordan",
+              "Andrew Whitehead",
+              "Brian Richter",
+              "Michel Sahli",
+              "Martina Kolpondinos",
+              "Dmitri Zagidulin",
+              "Alexander Shenshin"
+            ],
+            "status": "DIF Specification"
+          }
+        },
+        {
           "draft-msporny-base58-03": {
             "href": "https://datatracker.ietf.org/doc/html/draft-msporny-base58-03",
             "title": "The Base58 Encoding Scheme",

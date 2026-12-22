@@ -2,8 +2,11 @@
 
 [[def: base58btc]]
 
-~ Applies [[spec:draft-msporny-base58-03]] to convert
-data to a `base58` encoding. Used in `did:webvh` for encoding hashes for [[ref: SCIDs]] and [[ref: entry hashes]].
+~ Applies [[spec:draft-msporny-base58-03]] to convert data to a `base58`
+encoding. `did:webvh` uses it, without a [[ref: multibase]] prefix, to encode
+[[ref: SCIDs]], [[ref: entry hashes]], and the key hashes in `nextKeyHashes`
+and witness `id` values. A SHA-256
+[[ref: multihash]] therefore encodes to a string beginning `Qm`, not `zQm`.
 
 [[def: Data Integrity]]
 
@@ -79,9 +82,13 @@ requiring no registry, ledger, or network interaction to resolve. It is valued
 for its simplicity and self-contained nature, making it well-suited for
 ephemeral, offline, or peer-to-peer use cases. However, `did:key` DIDs are
 inherently static — they cannot be updated or rotated — which limits their use
-in long-lived or high-assurance contexts. `did:key` is commonly used in
-`did:webvh` implementations for keys such as the [[ref: Pre-Rotation Key]] and Update Key, where its simplicity and cryptographic
-self-sufficiency are advantageous.
+in long-lived or high-assurance contexts. In `did:webvh`, the
+`verificationMethod` of a proof on a [[ref: log entry]] or a
+[[ref: witness]] proof is the `did:key` verification method of the signing
+key. In v1.0, `did:key` DIDs also identify [[ref: witnesses]]; from v2.0,
+witnesses are identified by the hash of their key, and `did:key` DIDs
+remain witness identifiers only in witness lists set in v1.0
+[[ref: log entries]], which can stay active after a DID is upgraded.
 
 [[def: Entry Hash, entryHash, entry hashes]]
 
@@ -112,10 +119,12 @@ streaming JSON data or log files.
 
 [[def: Pre-Rotation, Key Pre-Rotation, Pre-Rotation Key]]
 
-~ A technique for a controller of a cryptographic key to commit to the public
-key it will rotate to next, without exposing that actual public key. It protects
-from an attacker that gains knowledge of the current private key from being
-able to rotate to a new key known only to the attacker.
+~ A technique, known as key pre-rotation, for a controller of a
+cryptographic key to commit to the public key it will rotate to next, without
+exposing that public key. It prevents an attacker that gains knowledge of the
+current private key from rotating to a new key known only to the attacker. In
+`did:webvh`, the `nextKeyHashes` [[ref: parameter]] commits to the hashes
+of the keys that can sign later entries.
 
 [[def: Linked-VP, Linked Verifiable Presentation]]
 
@@ -131,7 +140,7 @@ service](#common-did-url-path-services).
 ~ A specification for encoding binary data as a string using a prefix that
 indicates the encoding.
 
-[[def: multikey]]
+[[def: multikey, multikeys]]
 
 ~ A verification method that encodes key types into a single binary stream that
 is then encoded as a [[ref: multibase]] value.
@@ -157,8 +166,17 @@ cryptosuites. This enables support for very long lasting identifiers -- decades.
 
 ~ An object identifier derived from initial data such that an attacker could not
 create a new object with the same identifier. The input for a `did:webvh` SCID is
-the initial [[ref: DIDDoc]] with the placeholder `{SCID}` wherever the SCID is to be
-placed.
+the first [[ref: log entry]], including the initial [[ref: DIDDoc]], with the
+placeholder `{SCID}` wherever the SCID is to be placed and the public keys
+that sign the entry as its `versionId`.
+
+[[def: used key, used keys]]
+
+~ A key that has signed a proof on a [[ref: log entry]] of the DID, or, for
+a DID upgraded from v1.0, a key in the `updateKeys` of any v1.0 entry. The
+hash of a used key cannot appear in any `nextKeyHashes` set afterwards, so a
+used key can sign further entries only while the `nextKeyHashes` that
+authorized it remains in effect. See [Authorized Keys](#authorized-keys).
 
 [[def: Verifiable Credential, Verifiable Credentials]]
 
