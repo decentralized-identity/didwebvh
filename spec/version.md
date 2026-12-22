@@ -9,6 +9,9 @@ The following lists the substantive changes in each version of the specification
   - Adds the [Upgrading a DID](#upgrading-a-did) section, defining the
     general process for upgrading a DID to a later version of this
     specification and the specific changes for upgrading from v1.0 to v2.0.
+    [Changes from v1.0 to v2.0 for
+    Implementers](#changes-from-v10-to-v20-for-implementers) summarizes what
+    a v1.0 implementation needs to change to support v2.0.
   - Removes the implicit `#files` and `#whois` services. Resolvers no longer
     add services to the resolved [[ref: DIDDoc]], and DID URL paths are
     dereferenced only through `PathHandler`-typed services in the
@@ -20,6 +23,57 @@ The following lists the substantive changes in each version of the specification
     [DID-to-HTTPS Transformation](#the-did-to-https-transformation), and defines
     the [case sensitivity and normalization](#case-sensitivity-and-normalization)
     of the method-specific identifier as required by DID Core Section 8.1.
+  - Changes key authorization. `updateKeys` is no longer used. The keys
+    that sign the first entry are instead bound into the [[ref: SCID]]: the
+    `versionId` input to the [[ref: SCID]] is their [[ref: multikeys]],
+    sorted and separated by spaces, and the first entry has one proof from
+    each of them. `nextKeyHashes` is required in the first entry and
+    carries forward when a later entry omits it: every proof on a later
+    entry is signed by a key whose hash is in the active `nextKeyHashes`,
+    and such a key can sign any number of entries. Once a key has signed an
+    entry, its hash cannot appear in a `nextKeyHashes` set afterwards, so
+    setting a new list retires the keys that have signed. An entry with no
+    post-quantum proof **SHOULD** set a new `nextKeyHashes`. An entry can
+    have more than one proof, each signed by a different key.
+    Setting `nextKeyHashes` to `[]` now stops further
+    updates, where in v1.0 it turned off the commitment to next keys.
+    [Upgrading from v1.0 to v2.0](#upgrading-from-v10-to-v20) defines which
+    keys sign the entry that upgrades a DID, with and without
+    `nextKeyHashes` in use under v1.0.
+  - Changes how proofs identify their signing key and how witnesses are
+    identified. The `verificationMethod` of log entry proofs and
+    [[ref: witness]] proofs is the signing key's [[ref: did:key]]
+    verification method, exactly as the [[ref: did:key]] specification
+    defines it for the key type, such as `did:key:<multikey>#vm` for
+    ML-DSA keys, rather than repeating a large post-quantum key in the
+    fragment. Each witness `id` is the
+    hash of the witness's public key, calculated as for `nextKeyHashes`,
+    not a `did:key` DID. A witness list set under v1.0 stays in effect after
+    an upgrade until it is replaced. See [Proof Verification
+    Methods](#proof-verification-methods) and [The `witness`
+    Parameter](#the-witness-parameter).
+  - Requires the `proof` of a log entry to be an array, even when it has only
+    one proof. v1.0 describes `proof` as an array, but its schema also accepts
+    a single proof object.
+  - Requires resolvers to accept a `did.jsonl` file of up to 20 MiB and a
+    `did-witness.json` file of up to 1 MiB, measured before compression, in
+    place of a suggested 5 MiB cap, to allow for post-quantum proofs.
+    [[ref: DID Controllers]] keep within these sizes, and serve the files with
+    HTTP compression. See [The DID Log File](#the-did-log-file).
+  - Adds the post-quantum `mldsa44-jcs-2024` and `mldsa65-jcs-2024`
+    [[ref: Data Integrity]] cryptosuites [[spec:di-quantum-resistant]], for
+    [[ref: ML-DSA]]-44 and ML-DSA-65 keys, alongside `eddsa-jcs-2022` for
+    Ed25519 keys, for both log entry proofs and witness proofs.
+    `mldsa87-jcs-2024`, for ML-DSA-87 keys, is reserved as pending until it
+    is defined. The permitted cryptosuites are listed in a table that marks
+    each as post-quantum or not. Resolvers support all the cryptosuites
+    that are not pending, and a [[ref: DID Controller]] can use any of the
+    permitted key types, or several. Once an entry has a proof using a
+    post-quantum cryptosuite, every later entry must have one. See the
+    [parameters](#didwebvh-did-method-parameters), [Post-Quantum
+    Proofs](#post-quantum-proofs), [Proof Verification
+    Methods](#proof-verification-methods) and [Post Quantum
+    Attacks](#post-quantum-attacks).
 
 - Version 1.0
   - Adds clarifications about the handling of default values for unspecified parameters when introduced, and defines that `null` should **NOT** be used for parameters, to ensure that the parameter data types are always retained.

@@ -18,18 +18,11 @@
             "$ref": "#/schemas/didDocument"
         },
         "proof": {
-            "oneOf": [
-                {
-                    "$ref": "#/schemas/dataIntegrityProof"
-                },
-                {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/schemas/dataIntegrityProof",
-                        "minItems": 1
-                    }
-                }
-            ]
+            "type": "array",
+            "items": {
+                "$ref": "#/schemas/dataIntegrityProof"
+            },
+            "minItems": 1
         }
     },
     "required": [
@@ -51,20 +44,12 @@
                 "portable": {
                     "type": "boolean"
                 },
-                "updateKeys": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "minItems": 1,
-                    "uniqueItems": true
-                },
                 "nextKeyHashes": {
                     "type": "array",
                     "items": {
-                        "type": "string"
+                        "type": "string",
+                        "pattern": "^[1-9A-HJ-NP-Za-km-z]+$"
                     },
-                    "minItems": 1,
                     "uniqueItems": true
                 },
                 "watchers": {
@@ -88,9 +73,11 @@
                                 "type": "object",
                                 "properties": {
                                     "id": {
-                                        "type": "string"
+                                        "type": "string",
+                                        "pattern": "^[1-9A-HJ-NP-Za-km-z]+$"
                                     }
-                                }
+                                },
+                                "required": ["id"]
                             },
                             "minItems": 1,
                             "uniqueItems": true
@@ -103,6 +90,22 @@
                 "ttl": {
                     "type": "integer"
                 }
+            },
+            "$comment": "nextKeyHashes is required only in the first entry, the only entry with scid; later entries may omit it.",
+            "if": {
+                "required": [
+                    "scid"
+                ]
+            },
+            "then": {
+                "required": [
+                    "nextKeyHashes"
+                ]
+            },
+            "not": {
+                "required": [
+                    "updateKeys"
+                ]
             }
         },
         "verificationMethod": {
@@ -277,7 +280,7 @@
                     "const": "DataIntegrityProof"
                 },
                 "cryptosuite": {
-                    "const": "eddsa-jcs-2022"
+                    "enum": ["eddsa-jcs-2022", "mldsa44-jcs-2024", "mldsa65-jcs-2024"]
                 },
                 "proofPurpose": {
                     "const": "assertionMethod"
@@ -300,9 +303,35 @@
             "required": [
                 "type",
                 "cryptosuite",
-                "verificationMethod",
                 "proofPurpose",
-                "proofValue"
+                "proofValue",
+                "verificationMethod"
+            ],
+            "oneOf": [
+                {
+                    "properties": {
+                        "cryptosuite": { "const": "eddsa-jcs-2022" },
+                        "verificationMethod": {
+                            "pattern": "^did:key:z6Mk[1-9A-HJ-NP-Za-km-z]+#z6Mk[1-9A-HJ-NP-Za-km-z]+$"
+                        }
+                    }
+                },
+                {
+                    "properties": {
+                        "cryptosuite": { "const": "mldsa44-jcs-2024" },
+                        "verificationMethod": {
+                            "pattern": "^did:key:ukC[A-Za-z0-9_-]{1750}#vm$"
+                        }
+                    }
+                },
+                {
+                    "properties": {
+                        "cryptosuite": { "const": "mldsa65-jcs-2024" },
+                        "verificationMethod": {
+                            "pattern": "^did:key:ukS[A-Za-z0-9_-]{2604}#vm$"
+                        }
+                    }
+                }
             ]
         }
     }
