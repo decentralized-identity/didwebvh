@@ -257,8 +257,9 @@ another because of the size of its files:
 
 ::: note
 **Keeping a DID Log small.** An entry with an [[ref: ML-DSA]] proof is typically
-4 to 7 KB, plus the size of the [[ref: DIDDoc]], so a [[ref: DID Log]] has room for
-some thousands of entries. The `did-witness.json` file stays small if older proofs
+5 to 8 KB, plus the size of the [[ref: DIDDoc]] and of any ML-DSA keys the entry
+lists in `updateKeys`, so a [[ref: DID Log]] has room for some thousands of
+entries. The `did-witness.json` file stays small if older proofs
 are removed, as described in [The Witness Proofs File](#the-witness-proofs-file).
 :::
 
