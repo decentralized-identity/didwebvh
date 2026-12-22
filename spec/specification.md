@@ -344,7 +344,8 @@ Each entry is a JSON object consisting of the following properties.
 5. The JSON object `state` contains the [[ref: DIDDoc]] for this version of the
    DID. `state` is required in the first [[ref: log entry]] and optional in
    later entries. When a later entry does not include `state`, the currently active [[ref: DIDDoc]] remains in effect for this version
-   of the DID. An entry that does not change the [[ref: DIDDoc]] can leave out
+   of the DID. The *currently active [[ref: DIDDoc]]* is the `state` of the
+   most recent entry that includes one. An entry that does not change the [[ref: DIDDoc]] can leave out
    `state`, while still changing [[ref: parameters]]. When `state` is left
    out, the property **MUST** be absent; a `state` of `{}` or `null` is not a
    valid [[ref: DIDDoc]] and **MUST** cause the entry to be rejected.
@@ -657,13 +658,13 @@ For each entry:
    If the entry has no `state` property, the currently active [[ref: DIDDoc]]
    remains the [[ref: DIDDoc]] for the version, and the checks below are not
    repeated for it. The first [[ref: log entry]], and an entry that upgrades a
-   DID from v1.0, **MUST** include `state`; otherwise, resolution **MUST**
-   terminate. A `state` that is present but is not a JSON object with a
+   DID to v2.0, **MUST** include `state`, and so **MUST** every entry
+   processed under a version before v2.0; otherwise, resolution **MUST** terminate. A `state` that is present but is not a JSON object with a
    top-level `id`, such as `{}` or `null`, **MUST** cause resolution to
    terminate.
       1. Parse the top-level `id` of `state` as a `did:webvh` DID per the [Method-Specific Identifier](#method-specific-identifier) ABNF; if parsing fails, resolution **MUST** terminate.
-      2. The SCID segment of `state.id` **MUST** be byte-for-byte identical to the `scid` value in the DID and the first entry's `parameters.scid`. This check **MUST** apply to **every** entry's `state.id`, not just the first. A mismatch **MUST** terminate resolution.
-      3. If the DID being resolved matches exactly the value of `state.id` in the current [[ref: log entry]], increment `didIdMatchCount` by `1`.
+      2. The SCID segment of `state.id` **MUST** be byte-for-byte identical to the `scid` value in the DID and the first entry's `parameters.scid`. This check **MUST** apply to **every** `state.id` present in the [[ref: DID Log]], not just the first. A mismatch **MUST** terminate resolution.
+      3. If the DID being resolved matches exactly the value of `state.id` in the current [[ref: log entry]], increment `didIdMatchCount` by `1`. An entry without `state` does not change `didIdMatchCount`.
 7. Verify the keys that signed the entry. A first entry processed under v2.0 **MUST** include a `parameters.nextKeyHashes` property, and an entry processed under v2.0 **MUST NOT** include `parameters.updateKeys`; otherwise, resolution **MUST** terminate. For every entry processed under v2.0 after the first, other than an entry that upgrades a DID from v1.0, each key that signed one of the entry's proofs (step 2) **MUST** be authorized as defined in [Authorized Keys](#authorized-keys): its hash, computed per [Next Key Hash Generation and Verification](#next-key-hash-generation-and-verification), **MUST** appear in the active `nextKeyHashes` before the entry. Each key that signed one of the proofs of an entry that upgrades a DID from v1.0 **MUST** be authorized as defined in [Upgrading from v1.0 to v2.0](#upgrading-from-v10-to-v20). If the entry sets `nextKeyHashes`, the new list **MUST NOT** contain the hash of a [[ref: used key]], including a key that signed the entry. If any of these checks fails, resolution **MUST** terminate.
 8. As each [[ref: log entry]] is processed and verified, collect the following information
    about each version:
@@ -839,7 +840,7 @@ verifiable [[ref: DID Log Entry]] follows a similar process to the
    3. The [[ref: parameters]] passed in as a JSON object.
    4. If the [[ref: DIDDoc]] has changed, set the `state` JSON object to be the
       new version of the [[ref: DIDDoc]]. If the [[ref: DIDDoc]] has not
-      changed, `state` **MAY** be left out, and the currently active [[ref: DIDDoc]] remains in effect. An entry that upgrades a DID from v1.0
+      changed, `state` **MAY** be left out, and the currently active [[ref: DIDDoc]] remains in effect. An entry that upgrades a DID to v2.0
       **MUST** include `state`, as described in [Upgrading from v1.0 to
       v2.0](#upgrading-from-v10-to-v20).
 4. Calculate the new `versionId` of the new [[ref: DID Log Entry]], including
@@ -1486,7 +1487,7 @@ DIDDoc to one that resolves to a different HTTPS URL if the following conditions
   building on the prior [[ref: DID log entries]], per this specification. Since
   the rename changes `state.id`, the entry includes `state`.
 - The [[ref: parameter]] `portable` **MUST** be set to `true` in the **first** [[ref: log entry]]. An entry that introduces `portable: true` after the first entry **MUST** be rejected.
-- The [[ref: SCID]] **MUST** be the same in the original and renamed DID. Specifically, the SCID segment of `state.id` in **every** [[ref: log entry]] (including the renamed entry and all subsequent entries) **MUST** equal the `parameters.scid` from the first entry. Only the host/path portion of `state.id` may change under portability; the SCID segment is immutable for the life of the DID. A "portable rename" entry whose `state.id` carries a different SCID **MUST** be rejected.
+- The [[ref: SCID]] **MUST** be the same in the original and renamed DID. Specifically, the SCID segment of **every** `state.id` present in the [[ref: DID Log]] (including the renamed entry's and those of all subsequent entries) **MUST** equal the `parameters.scid` from the first entry. Only the host/path portion of `state.id` may change under portability; the SCID segment is immutable for the life of the DID. A "portable rename" entry whose `state.id` carries a different SCID **MUST** be rejected.
 - The [[ref: DIDDoc]] **MUST** contain the prior DID string as an `alsoKnownAs` entry.
 - [[ref: DID Controllers]] **SHOULD** account for any DNS requirements in making domain changes that impact a `did:webvh` DID being moved, such as those outlined in [[spec:rfc1034]] (“Domain Names - Concepts and Facilities”), and [[spec:rfc1035]] (“Domain Names Implementation and Specification”).
 

@@ -62,7 +62,7 @@ The following lists the substantive changes in each version of the specification
     deadline that was missed, and resolvers **MUST NOT** serve cached results past
     it. Resolution metadata includes `heartbeat` and `heartbeatDeadline`. See [Heartbeat](#heartbeat).
   - Makes `state` optional in every [[ref: log entry]] after the first, other
-    than an entry that upgrades a DID from v1.0. When `state` is left out, the currently active [[ref: DIDDoc]] remains in effect. See [The DID Log
+    than an entry that upgrades a DID to v2.0. When `state` is left out, the currently active [[ref: DIDDoc]] remains in effect. See [The DID Log
     File](#the-did-log-file) and [Read (Resolve)](#read-resolve).
 
 - Version 1.0

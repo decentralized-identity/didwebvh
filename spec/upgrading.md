@@ -356,8 +356,9 @@ described in [Upgrading a DID](#upgrading-a-did).
     [[ref: DIDDoc]]. Cached results are not served after the heartbeat
     deadline, whatever the `ttl`. Resolution metadata includes `heartbeat`
     and `heartbeatDeadline` when a heartbeat is set. See [Heartbeat](#heartbeat).
-14. **`state` optional after the first entry.** A v2.0 entry other than the
-    first, or an entry that upgrades a DID from v1.0, can leave out `state`.
+14. **`state` optional after the first entry.** A v2.0 entry can leave out
+    `state`, unless it is the first entry or an entry that upgrades a DID to
+    v2.0.
     The currently active [[ref: DIDDoc]] then remains in effect, and
     resolving that entry's `versionId`, `versionNumber` or `versionTime`
     returns it, with the entry's own `versionId` and `versionTime` in the
