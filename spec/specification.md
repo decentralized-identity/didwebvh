@@ -607,14 +607,6 @@ As noted in the [DID Log File](#the-did-log-file) section, [[ref: log entries]] 
 
 Initialize a counter `didIdMatchCount` to `0` before processing any entries.
 
-If a `heartbeat` [[ref: parameter]] is active for the previous entry, then
-before processing each entry, the resolver **MUST** check the entry's
-`versionTime` against the [[ref: heartbeat deadline]] of the previous entry, as
-defined in [Heartbeat](#heartbeat). If the heartbeat was missed, the
-resolver **MUST** stop processing the [[ref: DID Log]] at the previous
-entry. The entry and all later entries are not processed, and the DID is
-deactivated as defined in [Heartbeat](#heartbeat).
-
 For each entry:
 
 1. Update the currently active [[ref: parameters]] with the [[ref: parameters]]
@@ -679,6 +671,17 @@ For each entry:
   the [[ref: DID Log entries]] must be witnessed, further verification of
   the [[ref: witness]] proofs must be carried out, as defined in the [DID
   Witnesses](#did-witnesses) section of this specification.
+10. If a `heartbeat` [[ref: parameter]] is active for the previous entry, the
+   resolver **MUST** also check the entry's `versionTime` against the
+   [[ref: heartbeat deadline]] of the previous entry, as defined in
+   [Heartbeat](#heartbeat). The heartbeat was missed only if the late entry
+   passes every other check above, including the checks on its proofs and
+   that its `versionTime` is not in the future. The resolver **MUST** then
+   stop processing the [[ref: DID Log]] at the previous entry: the entry and
+   all later entries are ignored, and the DID is deactivated as defined in
+   [Heartbeat](#heartbeat). A late entry that fails any other check is
+   handled as any other invalid entry, and does not cause a missed
+   heartbeat.
 
 Once every [[ref: log entry]] has been processed as above, the resolver **MUST** determine and produce the [[ref: DIDDoc]] identified in the resolution request:
 
@@ -732,6 +735,7 @@ As defined in the [[spec:DID-RESOLUTION]] specification, a did:webvh resolver sh
   "deactivated": false,
   "ttl": "3600",
   "heartbeat": "P30D",
+  "heartbeatDeadline": "2025-02-22T04:12:36Z",
   "witness": { ...
   },
   "watchers: [ ...
@@ -750,6 +754,7 @@ where the items in the Metadata JSON object are:
 - `deactivated` — A boolean indicating whether the DID has been deactivated. When `true`, the DID is no longer active.
 - `ttl` - A string containing the unsigned integer value of the DID's `ttl` [[ref: parameter]] (time-to-live) in seconds. The TTL is guidance from the [[ref: DID Controller]] for those resolving the DID about how long to cache the DID. The value is a string containing the integer value because the [[spec: DID-RESOLUTION]] specification requires that DID metadata not be integers. The value needs to be converted to an integer by the resolver client before use.
 - `heartbeat` — The DID's `heartbeat` [[ref: parameter]] value, an [[spec:ISO8601]] [duration](https://www.rfc-editor.org/rfc/rfc3339#appendix-A) string, if one is set. It is omitted when the DID has no heartbeat. See [Heartbeat](#heartbeat).
+- `heartbeatDeadline` — The [[ref: heartbeat deadline]] of the DID's last valid [[ref: log entry]], in [[spec:ISO8601]] timestamp format, if the DID has a heartbeat. If the heartbeat was missed, it is the time the DID was deactivated. A client that caches the result can use it as the time after which the result is no longer current, without computing the deadline itself. It is omitted when the DID has no heartbeat.
 - `witness` — An object containing the current (active in the last valid [[ref: DID log entry]]) configuration of witnesses for the DID. The object is as defined as the same named object in the [witness list](#witness-lists) section of this specification.
   - The value of the `threshold` attribute of the `witness` object is a string containing the integer value of `threshold` because the [[spec: DID-RESOLUTION]] specification requires that DID metadata not include integers. The value needs to be converted to an integer by the resolver client before use.
 - `watchers` — An array containing the current (active in the last valid [[ref: DID log entry]]) list of [[ref: watcher]] URLs that have agreed to monitor and cache the DID’s state.
@@ -995,10 +1000,13 @@ The following lists the [[ref: parameters]], their data types, and enumerated va
     Fractions, such as `PT0.5S`, are not allowed.
   - **MAY** be set in any [[ref: log entry]]. It takes effect from the
     `versionTime` of the entry that sets it.
-  - Once set, it cannot be changed or removed. If not set in later
+  - Once set, it cannot be removed or made longer. If not set in later
     [[ref: log entries]], its value is retained. A later
-    [[ref: log entry]] **MAY** include the same value, and a
-    [[ref: log entry]] that includes a different value **MUST** be rejected.
+    [[ref: log entry]] **MAY** set a value whose deadline, computed from
+    that entry's `versionTime`, is no later than the deadline computed from
+    the same `versionTime` with the active value. A [[ref: log entry]] that
+    sets a value with a later deadline **MUST** be rejected. The new value
+    applies from the entry that sets it.
 
 #### Heartbeat
 
@@ -1010,7 +1018,8 @@ how long a DID stays usable after its [[ref: DID Controller]] stops
 maintaining it, for example after losing its keys or after the organization
 that controls it closes. It also limits how long an old copy of the
 [[ref: DID Log]] can be passed off as the current one. Using a heartbeat is
-optional. Once set, it cannot be changed or turned off.
+optional. Once set, it cannot be turned off or made longer, but it can be
+made shorter.
 
 A [[ref: DID Controller]] that sets a `heartbeat` **MUST** publish a valid
 new [[ref: log entry]] with a `versionTime` before each heartbeat deadline. An entry that changes
@@ -1033,8 +1042,8 @@ entry with a `versionTime` of `2025-01-31T09:00:00Z` and a `heartbeat` of
 
 **Missed heartbeat.** A heartbeat is missed when either:
 
-1. the `versionTime` of a [[ref: log entry]] is at or after the heartbeat
-   deadline of the previous entry, or
+1. the `versionTime` of an otherwise valid [[ref: log entry]] is at or after
+   the heartbeat deadline of the previous entry, or
 2. the resolver's current time is later than the heartbeat deadline of the
    last [[ref: log entry]] plus the tolerance.
 
@@ -1043,7 +1052,8 @@ allowance is made for clock differences: an entry whose `versionTime` is
 at the deadline, or later, misses the heartbeat. In the second case,
 a time from the [[ref: DID Controller]] is compared with the resolver's own
 clock, so a tolerance allows for small differences between the two clocks.
-It is the tolerance used to check that a `versionTime` is not in the
+An entry that fails any other check is an invalid entry, not a missed
+heartbeat, as defined in [Read (Resolve)](#read-resolve). The tolerance is the one used to check that a `versionTime` is not in the
 future, as defined in [Read (Resolve)](#read-resolve): it is implementation-defined and **SHOULD** be
 no more than 5 minutes.
 
@@ -1066,13 +1076,24 @@ heartbeat as follows:
   returns that [[ref: DIDDoc]] with `"deactivated": true` in the metadata,
   as for any deactivated DID (see [Deactivate (Revoke)](#deactivate-revoke)).
 
-The deactivation is permanent. Because it is determined from the
-`versionTime` values in the [[ref: DID Log]], publishing more
-[[ref: log entries]] after a missed heartbeat cannot reactivate the DID.
+A miss found from a late entry (the first case) is permanent. It is
+determined from the signed `versionTime` values in the [[ref: DID Log]], so
+publishing more [[ref: log entries]] cannot reactivate the DID.
+
+A miss found from the resolver's clock (the second case) depends on the copy
+of the [[ref: DID Log]] the resolver retrieved, and on when it retrieved it.
+The copy can be out of date, such as an old copy served by a CDN cache, or
+the [[ref: DID Controller]] can have published an on-time entry since. A
+resolver **MUST** evaluate such a miss again each time it retrieves the
+[[ref: DID Log]], and **MUST NOT** record it as permanent. If a later
+retrieval finds a valid new entry with a `versionTime` before the deadline,
+the DID is not deactivated.
 
 **Caching.** A resolver **MUST NOT** serve a cached resolution result for a
 DID with a `heartbeat` after the heartbeat deadline of the last
-[[ref: log entry]] in that result, plus the tolerance, whatever the `ttl`.
+[[ref: log entry]] in that result, whatever the `ttl`. The tolerance does
+not apply: expiring a cached result early only costs a new retrieval, and
+that resolution applies the tolerance.
 After that time, the resolver **MUST** retrieve and process the
 [[ref: DID Log]] again. If no valid new entry with a `versionTime` before
 that deadline has been published, the DID is deactivated.
