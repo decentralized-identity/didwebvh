@@ -137,11 +137,8 @@ remains a v1.0 DID, if either of the following applies:
    proof is the signing key's [[ref: did:key]] verification method, so
    nothing changes for Ed25519 keys. For ML-DSA keys, the fragment is `vm`
    (`did:key:<multikey>#vm`), as defined by the [[ref: did:key]]
-   specification. From the upgrading entry on, a log entry proof can instead
-   identify a key revealed in an earlier entry's proof, including a v1.0
-   entry's, by its hash, in a `verificationHash`. See [Proof Verification
-   Methods](#proof-verification-methods). Using `verificationHash` is
-   optional.
+   specification. See [Proof Verification
+   Methods](#proof-verification-methods).
 
 6. **Witnesses.** In v1.0, each witness `id` in the `witness`
    [[ref: parameter]] is a `did:key` DID. In v1.1, each witness `id` is the
@@ -200,17 +197,11 @@ addition to the v1.0 processing rules, it:
    Encodings](#key-types-and-encodings), and checks that the fragment of
    each `verificationMethod` is the one defined for the key type: `vm` for
    ML-DSA keys, and the repeated [[ref: multikey]] for Ed25519 keys.
-8. Tracks [[ref: revealed keys]], including those revealed in v1.0 entries,
-   and, for a log entry proof under `did:webvh:1.1` that has a
-   `verificationHash`, restores the proof's `verificationMethod` before
-   verifying it, as defined in [Proof Verification
-   Methods](#proof-verification-methods). It rejects a `verificationHash` on
-   the first entry or in a witness proof.
-9. Requires each witness `id` in a `witness` [[ref: parameter]] set under
+8. Requires each witness `id` in a `witness` [[ref: parameter]] set under
    `did:webvh:1.1` to be a key hash, and counts a witness proof for a witness
    when the hash of the proof's key equals the `id`. For a list set in a v1.0
    entry that is still active, it matches the key against the body of the
    `did:key` `id`. See [The `witness` Parameter](#the-witness-parameter).
-10. Tracks whether any entry has had a post-quantum proof, and from then on
+9. Tracks whether any entry has had a post-quantum proof, and from then on
     rejects an entry without one, as defined in [Post-Quantum
     Proofs](#post-quantum-proofs).
