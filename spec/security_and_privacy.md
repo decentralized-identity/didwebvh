@@ -230,8 +230,7 @@ Some exposure remains:
 - **DIDs not yet upgraded.** A v1.0 DID that does not use `nextKeyHashes` has its
   update keys published in `updateKeys` and can use them repeatedly, so it does
   not have this protection until it is upgraded to v2.0. v1.0 also permits
-  only Ed25519 keys, so a DID has to be upgraded to v2.0 to use
-  ML-DSA keys.
+  only Ed25519 keys, so a v1.0 DID has to be upgraded to use ML-DSA keys.
 
 The defence against an attacker able to calculate private keys is to stop
 relying on Ed25519 keys before such an attack is possible. v2.0 permits

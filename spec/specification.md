@@ -370,14 +370,18 @@ another because of the size of its files:
 - A [[ref: DID Controller]] **SHOULD NOT** publish a `did.jsonl` file larger than
   20 MiB, or a `did-witness.json` file larger than 1 MiB, and **SHOULD** serve
   both files with HTTP compression ([[spec:rfc9110]] `Content-Encoding`, such as
-  `gzip`) to clients that accept it. Compression roughly halves the size of a
-  [[ref: DID Log]] with post-quantum proofs.
+  `gzip`) to clients that accept it. Compression reduces the size of a
+  [[ref: DID Log]] with post-quantum proofs by roughly a quarter to a half.
 
 ::: note
 **Keeping a DID Log small.** An entry with an [[ref: ML-DSA]] proof is typically
 5 to 8 KB, plus the size of the [[ref: DIDDoc]], so a [[ref: DID Log]] has room for
 some thousands of entries. The `did-witness.json` file stays small if older proofs
 are removed, as described in [The Witness Proofs File](#the-witness-proofs-file).
+An ML-DSA witness proof is about 5 to 7 KB, so 1 MiB holds roughly 145 to 200 of
+them. The last proof of each former [[ref: witness]] has to be kept, because it
+covers the entries from when that witness was active, so a DID that replaces its
+witnesses often can approach the limit even when older proofs are removed.
 :::
 
 
