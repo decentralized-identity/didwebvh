@@ -200,9 +200,7 @@ v1.1](#upgrading-from-v10-to-v11)):
   fixes how many proofs, or which of the authorized keys, an entry has. Once
   post-quantum proofs are required, an ML-DSA key can be kept in the active
   `nextKeyHashes` and reused without exposing the DID to this attack, saving
-  the space of committing to and revealing a new key for every entry. After
-  the first proof it signs, later proofs can identify it by its hash (see
-  [Proof Verification Methods](#proof-verification-methods)). This addresses
+  the space of committing to and revealing a new key for every entry. This addresses
   only the quantum attack: while a key that has signed remains authorized,
   theft of its private key still lets an attacker take control of the DID, as
   described in [Residual Risks](#residual-risks).

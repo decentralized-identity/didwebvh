@@ -1318,8 +1318,8 @@ authorization key.
 5. The generated key pair **SHOULD** be safely stored so that it can be used
    to sign a later [[ref: log entry]].
 
-A [[ref: DID Controller]] **MAY** include extra hashes (of keys or just of random
-strings) in a `nextKeyHashes` array. A `nextKeyHashes` array **MUST NOT**
+A [[ref: DID Controller]] **MAY** include extra hashes (of other keys, or of
+random values) in a `nextKeyHashes` array. A `nextKeyHashes` array **MUST NOT**
 include the hash of a [[ref: used key]], including a key that signs the entry
 in which the array is set.
 
@@ -1435,6 +1435,13 @@ where:
     is checked when the witness's proofs are verified, as defined in [Proof
     Verification Methods](#proof-verification-methods), and a proof signed by
     a key of a type not permitted is not counted.
+  - A resolver cannot tell whether a well-formed `id` is the hash of the key
+    the witness actually signs with. If it is not, the witness's proofs are
+    never counted, and if the list then cannot reach its `threshold`, no
+    further entry can be published. Before listing a witness, a
+    [[ref: DID Controller]] **SHOULD** confirm that its `id` is the hash of the
+    witness's signing key, for example by obtaining a proof from the witness
+    and checking that the proof's key hashes to the `id`.
   - In a `witness` [[ref: parameter]] set in a [[ref: log entry]] processed
     under v1.0, each `id` is a `did:key` DID instead, as defined in
     [[spec:didwebvh-v1.0]]. See [Witness Identification and
