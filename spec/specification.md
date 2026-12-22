@@ -2,9 +2,11 @@
 
 ### Target System
 
-The target system of the `did:webvh` DID method is the host (or domain)
-name when the domain specified by the DID is resolved through the Domain Name
-System (DNS) and verified by processing a log of DID versions.
+The target system of the `did:webvh` DID method is the web host identified by
+the DID, verified by processing a log of DID versions. The host is identified
+by either a domain name, resolved through the Domain Name System (DNS), or an
+IP address for which the host has a TLS certificate (see
+[IP Addresses](#ip-addresses)).
 
 ### Method Name
 
@@ -33,7 +35,22 @@ base58btc-char            = %x31-39       ; 1-9
                           / %x61-6B       ; a-k
                           / %x6D-7A       ; m-z
 
-webvh-domain              = domain-name [ percent-encoded-port ]
+webvh-domain              = webvh-host [ percent-encoded-port ]
+
+webvh-host                = ipv4-address / ipv6-address / domain-name
+
+ipv4-address              = dec-octet 3( "." dec-octet )
+
+dec-octet                 = DIGIT                 ; 0-9
+                          / %x31-39 DIGIT         ; 10-99
+                          / "1" 2DIGIT            ; 100-199
+                          / "2" %x30-34 DIGIT     ; 200-249
+                          / "25" %x30-35          ; 250-255
+
+ipv6-address              = "%5B" 2*39ipv6-char "%5D"
+
+ipv6-char                 = DIGIT / %x61-66       ; 0-9, a-f
+                          / "%3A"                 ; encoded ":"
 
 domain-name               = domain-label 1*( "." domain-label )
 
@@ -50,15 +67,20 @@ port-number               = 1*5DIGIT
 webvh-path-segment        = 1*idchar
 ```
 
-ABNF character strings are case-insensitive by default, so `"%3A"` accepts either `%3A` or `%3a`. Producers **MUST** use the uppercase form `%3A` in the canonical representation.
+ABNF character strings are case-insensitive by default, so `"%3A"` accepts either `%3A` or `%3a`. Producers **MUST** use the uppercase form `%3A` in the canonical representation. The same applies to `%5B` and `%5D`.
 
 The `scid` production describes the base58btc-encoded SHA-256 multihash generated and verified as specified in [SCID Generation and Verification](#scid-generation-and-verification). The `{SCID}` value used temporarily during DID creation is a placeholder and is not a conforming `scid`; it **MUST** be replaced before the DID is published or resolved.
 
 The `webvh-domain` identifies the web origin from which the [[ref: DID Log]]
-can be retrieved. The `domain-name` is an ASCII fully qualified domain name.
-It **MUST NOT** contain percent-encoding. The only percent-encoded sequence
-permitted in `webvh-domain` is the `%3A` (or `%3a`) separator that introduces
-`percent-encoded-port`. A domain name that contains non-ASCII characters
+can be retrieved. Its `webvh-host` is either a domain name or an IP address.
+A `webvh-host` whose final `.`-separated label consists only of decimal digits
+**MUST** be evaluated as an `ipv4-address`, one that begins with `%5B` (or
+`%5b`) **MUST** be evaluated as an `ipv6-address`, and any other **MUST** be
+evaluated as a `domain-name`. The rules for IP addresses are in
+[IP Addresses](#ip-addresses).
+
+The `domain-name` is an ASCII fully qualified domain name. It **MUST NOT**
+contain percent-encoding. A domain name that contains non-ASCII characters
 **MUST** be expressed using IDNA2008 A-labels, as specified in
 [International Domain Names](#international-domain-names).
 
@@ -78,12 +100,14 @@ The `domain-name`:
 - **MUST**, if any label begins with the characters `xn--` in any letter case,
   write that label entirely in lowercase.
 
-A percent-encoded colon **MUST NOT** appear within `domain-name`. A `%3A` or
-`%3a` immediately followed by one to five decimal digits at the end of
-`webvh-domain` **MUST** be parsed as `percent-encoded-port`. If
+A percent-encoded colon **MUST NOT** appear within `domain-name` or
+`ipv4-address`. A `%3A` or `%3a` immediately followed by one to five decimal
+digits at the end of `webvh-domain` **MUST** be parsed as
+`percent-encoded-port`. The colons of an `ipv6-address` cannot be mistaken for
+a port separator, because the address always ends with `%5D`. If
 `percent-encoded-port` is present, `port-number` **MUST** represent a decimal
-integer in the range 1 through 65535 inclusive. The domain component
-**MUST NOT** contain more than one percent-encoded port separator.
+integer in the range 1 through 65535 inclusive. The `webvh-domain`
+**MUST NOT** contain more than one `percent-encoded-port`.
 
 Each `webvh-path-segment` represents one segment of the path used to retrieve the DID Log. A path segment **MUST** be non-empty. After percent-decoding exactly once, it:
 
@@ -112,11 +136,13 @@ did:webvh:<SCID>:example.com
 did:webvh:<SCID>:example.com%3A3000
 did:webvh:<SCID>:example.com:dids:issuer
 did:webvh:<SCID>:example.com%3A3000:dids:issuer
+did:webvh:<SCID>:203.0.113.10
+did:webvh:<SCID>:%5B2001%3Adb8%3A%3A1%5D%3A3000:dids:issuer
 ```
 
 These are syntax templates: `<SCID>` stands for an actual conforming SCID and is not the literal characters `<SCID>`.
 
-As specified in the [DID-to-HTTPS Transformation](#the-did-to-https-transformation) section of this specification, `did:webvh` and `did:web` DIDs that have the same fully qualified domain and path transform to the same HTTPS URL, with the exception of the final file: `did.json` for `did:web` and `did.jsonl` for `did:webvh`. For `did:webvh` DIDs using [[ref: witnesses]], a `did-witness.json` file **MUST** also be available logically beside the `did.jsonl` file. See the [witnesses](#did-witnesses) section of this specification for details.
+As specified in the [DID-to-HTTPS Transformation](#the-did-to-https-transformation) section of this specification, `did:webvh` and `did:web` DIDs that have the same fully qualified domain name and path transform to the same HTTPS URL, with the exception of the final file: `did.json` for `did:web` and `did.jsonl` for `did:webvh`. This does not apply to `did:webvh` DIDs that use an IP address, because `did:web` does not permit IP addresses. For `did:webvh` DIDs using [[ref: witnesses]], a `did-witness.json` file **MUST** also be available logically beside the `did.jsonl` file. See the [witnesses](#did-witnesses) section of this specification for details.
 
 #### Case Sensitivity and Normalization
 
@@ -207,6 +233,87 @@ certificates and by `did:web` resolvers, and they satisfy the [[spec:DID-CORE]]
 `idchar` rule without percent-encoding.
 :::
 
+#### IP Addresses
+
+A `did:webvh` DID **MAY** use an IPv4 or IPv6 address in place of a domain
+name, so that a [[ref: DID Controller]] can publish a DID without registering a
+domain name, or from a host that has none, such as one on an intranet. The
+[[ref: DID Log]] is still published using HTTPS, so the web server needs a TLS
+certificate issued for the IP address.
+
+Each IP address has exactly one valid form in a `did:webvh` DID:
+
+- **IPv4.** The address **MUST** be four decimal numbers from 0 to 255,
+  without leading zeros, separated by `.`, as in `203.0.113.10`. Other forms
+  that some URL parsers accept, such as `203.0.2570`, `0xcb.0.113.10` and
+  `203.0.113.010`, **MUST** be rejected.
+- **IPv6.** The address **MUST** be in the text form defined by
+  [[spec:RFC5952]] Section 4, enclosed in square brackets as in an HTTPS URL.
+  The DID syntax permits neither square brackets nor colons within this
+  component, so `[`, `]` and `:` **MUST** be percent-encoded, as `%5B`, `%5D`
+  and `%3A`. For example, `[2001:db8::1]` is written
+  `%5B2001%3Adb8%3A%3A1%5D`. After decoding, an address that is not a valid
+  IPv6 address, or is not in the [[spec:RFC5952]] Section 4 form, **MUST** be
+  rejected. Zone identifiers and embedded dotted-decimal IPv4 addresses
+  **MUST NOT** be used.
+
+An address that violates these rules makes the DID invalid, and resolution
+**MUST** fail with `invalidDid`.
+
+**TLS certificate.** The certificate presented by the web server **MUST**
+contain the IP address as a `subjectAltName` entry of type `iPAddress`, matched
+as specified in [[spec:RFC9525]]. An IP address that appears only in the
+certificate's common name, or in a `dNSName` entry, **MUST NOT** be accepted.
+
+**Address policy.** Whether a resolver connects to a given address is a
+matter of resolver policy, as specified in [Resolver Transport
+Hardening](#resolver-transport-hardening-ssrf-and-network-boundary). By
+default, resolvers do not connect to addresses that are not globally reachable,
+such as private and loopback addresses, but an operator can allow specific
+address ranges. A DID that uses a private address, for example on an intranet,
+can therefore be resolved only by resolvers configured to allow that address.
+
+**Choosing an IP address.** Using an IP address instead of a domain name has
+tradeoffs:
+
+- It removes DNS and the domain registrar from what is needed to resolve the
+  DID.
+- It rules out publishing a parallel `did:web` DID (see [Publishing a Parallel
+  `did:web` DID](#publishing-a-parallel-didweb-did)).
+- It ties the DID to an address that may change. Some addresses are very
+  stable, such as a static allocation or an intranet address. Others are
+  reassigned often, for example when a cloud server is replaced or a hosting
+  provider is changed, and the DID stops resolving at its HTTPS location when
+  that happens.
+
+`portable` cannot be set to `true` after the first [[ref: log entry]], so a
+[[ref: DID Controller]] that expects the address to change needs to decide
+when creating the DID whether to make it portable (see [DID
+Portability](#did-portability)). Portability helps with a planned move: the
+[[ref: DID Controller]] still holds the old address, and can serve a redirect
+from it to the new location. After an unplanned loss of the address, the DID
+stops resolving at its HTTPS location whether or not it is portable, and only
+[[ref: watchers]] can still provide the [[ref: DID Log]]. Setting `portable`
+also has a cost, as it lets whoever controls the DID's authorized keys move the
+DID.
+
+::: note Obtaining a certificate for an IP address
+Some certificate authorities issue publicly trusted certificates for public IP
+addresses. For example, [Let's Encrypt](https://letsencrypt.org/2026/01/15/6day-and-ip-general-availability.html)
+issues them for IPv4 and IPv6 addresses at no cost. Those certificates are
+valid for about six days, so renewal has to be automated.
+
+Public certificate authorities do not issue certificates for private
+addresses. A DID that uses a private address, such as one on an intranet, uses
+a certificate from a private certificate authority that the resolvers in that
+network are configured to trust.
+
+TLS clients do not send the Server Name Indication (SNI) extension
+[[spec:RFC6066]] when connecting to an IP address, so the certificate that the
+web server presents by default on that address has to be the one issued for
+it.
+:::
+
 ### The DID to HTTPS Transformation
 
 The `did:webvh` [method-specific identifier](#method-specific-identifier) is
@@ -224,16 +331,17 @@ processing in this transformation, because the DID carries them as A-labels
  2. **Remove the SCID segment**, which is the first segment after the prefix.
  3. **Transform the domain component**, which is the first component, up to the first `:` delimiter, of the remaining method-specific identifier.
     - If the component ends with `%3A` or `%3a` followed by one to five decimal digits, separate the port and validate it as a decimal integer in the range 1 through 65535 inclusive.
-    - Reject the component if what remains contains any `%` character.
-    - Validate the domain name as specified in [Method-Specific Identifier](#method-specific-identifier), including the LDH, length and IP-address requirements.
-    - Do not apply percent-decoding, Unicode normalization, IDNA processing or case folding to the domain name. The validated domain name is used verbatim in the HTTPS URL.
+    - Determine whether what remains is a domain name, an IPv4 address or an IPv6 address, as specified in [Method-Specific Identifier](#method-specific-identifier).
+    - For a domain name, reject the component if it contains any `%` character, and validate it as specified in [Method-Specific Identifier](#method-specific-identifier), including the LDH, length and final label requirements. Do not apply percent-decoding, Unicode normalization, IDNA processing or case folding to the domain name. The validated domain name is used verbatim in the HTTPS URL.
+    - For an IPv4 address, validate it as specified in [IP Addresses](#ip-addresses). The validated address is used verbatim in the HTTPS URL.
+    - For an IPv6 address, percent-decode it exactly once and validate it as specified in [IP Addresses](#ip-addresses). The decoded address, including the square brackets, is used in the HTTPS URL.
     - Re-encode the port separator as the canonical uppercase string `%3A` when producing a DID representation. Preserve the ordinary `:` separator when producing the HTTPS URL.
  4. **Transform the method-specific deployment path**, consisting of the zero or more components after the domain component and delimited by `:` characters.
     - For each component, validate its percent-encoding and percent-decode it exactly once. The decoded octets **MUST** be well-formed UTF-8. Do not apply Unicode normalization to the decoded value.
     - Reject a component if its decoded value is empty, is `.` or `..`, contains `/`, `\\`, or U+0000, or begins or ends with whitespace.
     - Percent-encode the validated decoded value according to [[spec:RFC3986]], using uppercase hexadecimal digits.
     - Join the resulting encoded path segments using `/`.
- 5. **Reconstruct the HTTPS URL**:
+ 5. **Reconstruct the HTTPS URL**, where `{domain}` is the domain name or IP address from step 3:
     - Format as `https://{domain}:{port}/{encoded_path}/did.jsonl` if a port is present.
     - Format as `https://{domain}/{encoded_path}/did.jsonl` if there are path segments and no port.
     - If no path segments exist, format as `https://{domain}:{port}/.well-known/did.jsonl` or `https://{domain}/.well-known/did.jsonl` as applicable.
@@ -296,6 +404,24 @@ The [[ref: DID Controller]] derived the A-labels `xn--jp-cd2fp15c` and
 path segment `用户` is carried as percent-encoded UTF-8 with uppercase
 hexadecimal digits.
 
+IPv4 address
+
+`did:webvh:{SCID}:203.0.113.10` -->
+
+`https://203.0.113.10/.well-known/did.jsonl`
+
+IPv6 address
+
+`did:webvh:{SCID}:%5B2001%3Adb8%3A%3A1%5D` -->
+
+`https://[2001:db8::1]/.well-known/did.jsonl`
+
+IPv6 address w/ port and path
+
+`did:webvh:{SCID}:%5B2001%3Adb8%3A%3A1%5D%3A3000:dids:issuer` -->
+
+`https://[2001:db8::1]:3000/dids/issuer/did.jsonl`
+
 :::
 
 A client resolving a `did:webvh` DID **MAY** choose to use a [[ref: watcher]] as the source of data about a `did:webvh` DID, rather than resolving the DID's HTTPS location to retrieve the [[ref: DID Log]]. See the specification section on [Watchers](#did-watchers) for information about `did:webvh` and [[ref: watchers]].
@@ -307,7 +433,7 @@ DID](#publishing-a-parallel-didweb-did) section of this specification.
 
 ::: warning
 
-While the transformation from a did:webvh identifier to an HTTPS resource relies on DNS resolution, clients should not assume that a `did:webvh` identifier is inherently bound to or controlled by the entity associated with the corresponding DNS domain. In fact, a `did:webvh` [[ref: DID Log]] may be obtained from sources other than its corresponding HTTPS location (perhaps indexed by its [[ref: SCID]]), and in such cases, the same verification steps may be applied to determine its validity.
+While the transformation from a did:webvh identifier to an HTTPS resource generally relies on DNS resolution, clients should not assume that a `did:webvh` identifier is inherently bound to or controlled by the entity associated with the corresponding DNS domain. In fact, a `did:webvh` [[ref: DID Log]] may be obtained from sources other than its corresponding HTTPS location (perhaps indexed by its [[ref: SCID]]), and in such cases, the same verification steps may be applied to determine its validity.
 
 Verification of a did:webvh identifier using this specification ensures cryptographic validity, but that does not imbue "trust" in the identifier itself. Trust in a did:webvh DID should be derived from external sources, such as verifiable credentials issued by trusted parties (possibly discovered by dereferencing a [`/whois`](#common-did-url-path-services) DID URL published by the [[ref: DID Controller]]) or via Trust Registries that maintain authoritative records of trusted DIDs in a given context. Implementers should exercise caution and avoid conflating technical verification with trustworthiness, ensuring that reliance on a `did:webvh` identifier is informed by independent verification mechanisms.
 
@@ -391,7 +517,7 @@ Creating a `did:webvh` DID is done by carrying out the following steps.
    The start of the DID **MUST** be the literal string "`did:webvh:{SCID}:`", where the `{SCID}` is
    a placeholder that will be replaced by the calculated [[ref: SCID]] later in the process (see step
    5). This first part of the DID string is followed by a fully qualified domain name
-   (with an optional path) that is secured by a TLS/SSL certificate and
+   or an [IP address](#ip-addresses) (with an optional port and path) that is secured by a TLS/SSL certificate and
    reflects the web location at which the [[ref: DID Log]] (`did.jsonl`) will be published
 
    The DID **MUST** be a valid `did:webvh` DID as per the ABNF of a `did:webvh` DID defined
@@ -537,7 +663,8 @@ The following steps MUST be executed to resolve the [[ref: DIDDoc]] for a `did:w
    negotiate a secure HTTPS connection, which enforces the security requirements
    as described in
    [Security considerations](#security-considerations).
-3. When performing the DNS resolution during the HTTPS GET request, the client
+3. When performing the DNS resolution during the HTTPS GET request (not needed
+   if the DID uses an [IP address](#ip-addresses)), the client
    SHOULD utilize [[spec:rfc8484]] in order to prevent tracking of the identity
    being resolved.
 4. The [[ref: DID Log]] file **MUST** be processed as described below, producing
@@ -713,6 +840,13 @@ As described in [[spec:DID-EXTENSION-RESOLUTION]], the following values **MUST**
 
 - `notFound` — The [[ref: DID Log]] or the resource referenced by a DID URL was not found. If the [[ref: DID Log]] does not exist at the DID's designated HTTPS location (according to the [DID-to-HTTPS Transformation](#the-did-to-https-transformation)), the resolver **MAY** attempt to retrieve it from alternative sources, such as [[ref: Watchers]], for verification and resolution.
 - `invalidDid` — Any error that renders the `did:webvh` DID invalid during resolution.
+- `addressNotAllowed` — The resolver did not connect to the DID's HTTPS
+  location because its address is not allowed by the resolver's address
+  policy, as defined in [Resolver Transport
+  Hardening](#resolver-transport-hardening-ssrf-and-network-boundary). This
+  applies both to an [IP address](#ip-addresses) in the DID and to an address
+  obtained by DNS resolution of a domain name. The DID itself can be valid, and
+  a resolver with a different address policy might resolve it.
 
 Resolvers **SHOULD** populate the `problemDetails` field to aid in diagnosing and understanding resolution failures. The [did:webvh information site](https://didwebvh.info) may serve as a non-normative reference for common `did:webvh` resolution error types and explanations.
 
@@ -1450,7 +1584,9 @@ The following HTTP API operations define the interaction between [[ref: watchers
 Each time a `did:webvh` version is created, the [[ref: DID Controller]] **MAY**
 generate a corresponding `did:web` to publish along with the `did:webvh`. If
 this is being done, the `did:webvh` DIDDoc **SHOULD** have the corresponding
-`did:web` in the `alsoKnownAs` array. To publish a parallel `did:web` DIDDoc, the
+`did:web` in the `alsoKnownAs` array. A parallel `did:web` DID **MUST NOT** be
+published for a `did:webvh` DID that uses an [IP address](#ip-addresses),
+because `did:web` does not permit IP addresses. To publish a parallel `did:web` DIDDoc, the
 [[ref: DID Controller]] **MUST**:
 
 1. Start with the resolved version of the [[ref: DIDDoc]] from `did:webvh`.

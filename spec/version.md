@@ -20,6 +20,12 @@ The following lists the substantive changes in each version of the specification
     [DID-to-HTTPS Transformation](#the-did-to-https-transformation), and defines
     the [case sensitivity and normalization](#case-sensitivity-and-normalization)
     of the method-specific identifier as required by DID Core Section 8.1.
+  - Permits an IPv4 or IPv6 address in place of the domain name in a DID,
+    provided the web server has a TLS certificate issued for that IP address, as
+    defined in [IP Addresses](#ip-addresses). Updates the [resolver transport
+    requirements](#resolver-transport-hardening-ssrf-and-network-boundary) to
+    check addresses from the DID and from DNS against one operator-configurable
+    address policy, and adds the `addressNotAllowed` error.
 
 - Version 1.0
   - Adds clarifications about the handling of default values for unspecified parameters when introduced, and defines that `null` should **NOT** be used for parameters, to ensure that the parameter data types are always retained.
