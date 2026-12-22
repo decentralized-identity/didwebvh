@@ -52,6 +52,9 @@ The following lists the substantive changes in each version of the specification
     an upgrade until it is replaced. See [Proof Verification
     Methods](#proof-verification-methods) and [The `witness`
     Parameter](#the-witness-parameter).
+  - Requires the `proof` of a log entry to be an array, even when it has only
+    one proof. v1.0 describes `proof` as an array, but its schema also accepts
+    a single proof object.
 
 - Version 1.0
   - Adds clarifications about the handling of default values for unspecified parameters when introduced, and defines that `null` should **NOT** be used for parameters, to ensure that the parameter data types are always retained.

@@ -345,7 +345,13 @@ Each entry is a JSON object consisting of the following properties.
    DID.
 6. The JSON array `proof` contains one or more [[ref: Data Integrity]] proofs
    created for the entry, each signed by a key authorized to sign the entry,
-   as defined in [Authorized Keys](#authorized-keys).
+   as defined in [Authorized Keys](#authorized-keys). The value of `proof`
+   **MUST** be an array, even when the entry has only one proof.
+   [Data Integrity](https://www.w3.org/TR/vc-data-integrity/#proofs) permits
+   either a single proof object or a set of proofs; requiring the array form
+   means every entry is processed the same way. A proof created by a
+   [[ref: Data Integrity]] library that returns a single object is placed in
+   an array of one.
 
 After creation, each entry has (per the [[ref: JSON Lines]] specification) all
 extra whitespace removed, a `\n` character appended, and the result added to
@@ -644,7 +650,7 @@ For each entry:
       1. Parse the top-level `id` of `state` as a `did:webvh` DID per the [Method-Specific Identifier](#method-specific-identifier) ABNF; if parsing fails, resolution **MUST** terminate.
       2. The SCID segment of `state.id` **MUST** be byte-for-byte identical to the `scid` value in the DID and the first entry's `parameters.scid`. This check **MUST** apply to **every** entry's `state.id`, not just the first. A mismatch **MUST** terminate resolution.
       3. If the DID being resolved matches exactly the value of `state.id` in the current [[ref: DIDDoc]] entry, increment `didIdMatchCount` by `1`.
-7. Verify the keys that signed the entry. The first entry **MUST** include a `parameters.nextKeyHashes` property, and an entry processed under v2.0 **MUST NOT** include `parameters.updateKeys`; otherwise, resolution **MUST** terminate. For every entry after the first, other than an entry that upgrades a DID from v1.0, each key that signed one of the entry's proofs (step 2) **MUST** be authorized as defined in [Authorized Keys](#authorized-keys): its hash, computed per [Next Key Hash Generation and Verification](#next-key-hash-generation-and-verification), **MUST** appear in the active `nextKeyHashes` before the entry. Each key that signed one of the proofs of an entry that upgrades a DID from v1.0 **MUST** be authorized as defined in [Upgrading from v1.0 to v2.0](#upgrading-from-v10-to-v20). If the entry sets `nextKeyHashes`, the new list **MUST NOT** contain the hash of a [[ref: used key]], including a key that signed the entry. If any of these checks fails, resolution **MUST** terminate.
+7. Verify the keys that signed the entry. A first entry processed under v2.0 **MUST** include a `parameters.nextKeyHashes` property, and an entry processed under v2.0 **MUST NOT** include `parameters.updateKeys`; otherwise, resolution **MUST** terminate. For every entry processed under v2.0 after the first, other than an entry that upgrades a DID from v1.0, each key that signed one of the entry's proofs (step 2) **MUST** be authorized as defined in [Authorized Keys](#authorized-keys): its hash, computed per [Next Key Hash Generation and Verification](#next-key-hash-generation-and-verification), **MUST** appear in the active `nextKeyHashes` before the entry. Each key that signed one of the proofs of an entry that upgrades a DID from v1.0 **MUST** be authorized as defined in [Upgrading from v1.0 to v2.0](#upgrading-from-v10-to-v20). If the entry sets `nextKeyHashes`, the new list **MUST NOT** contain the hash of a [[ref: used key]], including a key that signed the entry. If any of these checks fails, resolution **MUST** terminate.
 8. As each [[ref: log entry]] is processed and verified, collect the following information
    about each version:
       1. The [[ref: DIDDoc]].
@@ -1353,10 +1359,12 @@ authorization key.
 5. The generated key pair **SHOULD** be safely stored so that it can be used
    to sign a later [[ref: log entry]].
 
-A [[ref: DID Controller]] **MAY** include extra entries (for keys or just random
-strings) in a `nextKeyHashes` array. A `nextKeyHashes` array **MUST NOT**
-include the hash of a [[ref: used key]], including a key that signs the entry
-in which the array is set.
+A [[ref: DID Controller]] **MAY** include extra entries (hashes of other keys,
+or of random values) in a `nextKeyHashes` array. Each extra entry **MUST**
+still be a hash in the form defined in step 3, using a permitted hash
+algorithm. A `nextKeyHashes` array **MUST NOT** include the hash of a
+[[ref: used key]], including a key that signs the entry in which the array is
+set.
 
 Once a new `nextKeyHashes` that does not include a key's hash is in effect,
 the key can never sign again. Its private key **SHOULD** then be **securely
@@ -1469,6 +1477,13 @@ where:
     is checked when the witness's proofs are verified, as defined in [Proof
     Verification Methods](#proof-verification-methods), and a proof signed by
     a key of a type not permitted is not counted.
+  - A resolver cannot tell whether a well-formed `id` is the hash of the key
+    the witness actually signs with. If it is not, the witness's proofs are
+    never counted, and if the list then cannot reach its `threshold`, no
+    further entry can be published. Before listing a witness, a
+    [[ref: DID Controller]] **SHOULD** confirm that its `id` is the hash of the
+    witness's signing key, for example by obtaining a proof from the witness
+    and checking that the proof's key hashes to the `id`.
   - In a `witness` [[ref: parameter]] set in a [[ref: log entry]] processed
     under v1.0, each `id` is a `did:key` DID instead, as defined in
     [[spec:didwebvh-v1.0]]. See [Witness Identification and
