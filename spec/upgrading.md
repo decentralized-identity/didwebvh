@@ -303,7 +303,7 @@ described in [Upgrading a DID](#upgrading-a-did).
 
    See [Authorized Keys](#authorized-keys) and [Next Key Hash Generation
    and Verification](#next-key-hash-generation-and-verification).
-8. **Proof `verificationMethod` and `verificationHash`.** The
+8. **Proof `verificationMethod`.** The
    `verificationMethod` of a log entry proof, and of a witness proof, is
    still the signing key's [[ref: did:key]] verification method, but it
    **MUST** be exactly the identifier that the current [[ref: did:key]]
@@ -311,12 +311,7 @@ described in [Upgrading a DID](#upgrading-a-did).
    for Ed25519 keys, and `did:key:<multikey>#vm` for key types, such as
    ML-DSA, for which that specification defines the `vm` fragment. The
    resolver takes the key from the `did:key` DID and never obtains it from
-   another source. In addition, a proof on a log entry after the first can
-   replace its `verificationMethod` with a `verificationHash`, the hash of a
-   key revealed in an earlier entry's proof. Resolvers keep the revealed
-   keys and their hashes while processing the log, and restore the
-   `verificationMethod` before verifying such a proof. Witness proofs do not
-   use `verificationHash`. See [Proof Verification
+   another source. See [Proof Verification
    Methods](#proof-verification-methods) and [Authorized
    Keys](#authorized-keys).
 9. **Witness `id` values.** Each witness `id` in a `witness`

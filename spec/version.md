@@ -46,10 +46,7 @@ The following lists the substantive changes in each version of the specification
     verification method, exactly as the [[ref: did:key]] specification
     defines it for the key type, such as `did:key:<multikey>#vm` for
     ML-DSA keys, rather than repeating a large post-quantum key in the
-    fragment. A proof on a log entry after the first can instead identify
-    a key revealed in an earlier entry's proof by its hash, in a
-    `verificationHash`, which resolvers replace with the
-    `verificationMethod` before verifying the proof. Each witness `id` is the
+    fragment. Each witness `id` is the
     hash of the witness's public key, calculated as for `nextKeyHashes`,
     not a `did:key` DID. A witness list set under v1.0 stays in effect after
     an upgrade until it is replaced. See [Proof Verification

@@ -396,10 +396,6 @@ verification algorithm in this specification.
 
 15. **`verificationMethod` not a `did:key` verification method.** A proof signed by an Ed25519 key has the `verificationMethod` `z6Mk...` (a bare [[ref: multikey]]) or `did:key:z6Mk...#vm`. The proof is rejected: the value has to be the verification method identifier that the [[ref: did:key]] specification defines for the key type. For an Ed25519 key that is `did:key:z6Mk...#z6Mk...`; the `#vm` fragment is defined only for key types such as ML-DSA, whose `did:key` DIDs use the `u` (base64url) [[ref: multibase]] form, as in `did:key:u...#vm`.
 
-16. **`verificationHash` for a key not yet revealed.** Entry N's proof has a `verificationHash` that is in the active `nextKeyHashes`, but no proof on an earlier [[ref: log entry]] has a `verificationMethod` for that key. Entry N fails verification: the resolver has no key with which to verify the proof.
-
-17. **`verificationHash` in a witness proof.** A proof in the witness proofs file has a `verificationHash` in place of a `verificationMethod`. The proof is rejected: `verificationHash` is used only in proofs on [[ref: log entries]].
-
 :::
 
 ### DID Method Operations
@@ -621,9 +617,6 @@ For each entry:
 2. Every [[ref: Data Integrity]] proof in the entry **MUST** be valid and signed by
    an authorized key as defined in the [Authorized Keys](#authorized-keys)
    section of this specification, and with a `proofPurpose` set to `assertionMethod`.
-   Before verifying a proof that has a `verificationHash` in place of a
-   `verificationMethod`, restore its `verificationMethod`, as defined in
-   [Proof Verification Methods](#proof-verification-methods).
    1. If no key is authorized for the entry — for example, after an entry
       that set `nextKeyHashes` to `[]` — resolution **MUST** terminate.
    2. If the [[ref: DID Controller]] has opted to use [[ref: witnesses]]
@@ -664,15 +657,10 @@ For each entry:
          entry processed so far
          (and, for a DID upgraded from v1.0, the keys in the `updateKeys` of
          every v1.0 entry).
-      6. The [[ref: revealed keys]]: the [[ref: multikey]] of each key
-         identified by the `verificationMethod` of a proof on an entry
-         processed so far, with its hash, for use in restoring the
-         `verificationMethod` of a later proof that has a
-         `verificationHash`.
-      7. All other `did:webvh` processing configuration settings as defined in the
+      6. All other `did:webvh` processing configuration settings as defined in the
          `parameters` object.
-      8. Add the value of top level `id`.
-      9. The value of `DIDIdMatchCount`.
+      7. Add the value of top level `id`.
+      8. The value of `DIDIdMatchCount`.
 9. If the `parameters` for any of the versions define that some or all of
   the [[ref: DID Log entries]] must be witnessed, further verification of
   the [[ref: witness]] proofs must be carried out, as defined in the [DID
@@ -913,7 +901,7 @@ The following lists the [[ref: parameters]], their data types, and enumerated va
     - `did:webvh:2.0` -- v2.0 of this specification. Resolvers **MUST** support this value.
       - Permitted hash algorithms: `SHA-256` [[spec:rfc6234]] (multihash code `0x12`) **only**. Any other algorithm **MUST** cause resolution to terminate.
       - Permitted [[ref: Data Integrity]] cryptosuites for **both** log-entry proofs **and** witness proofs: exactly `eddsa-jcs-2022` [[spec:di-eddsa-v1.0]]. Resolvers **MUST** verify the proof's `cryptosuite` property; an absent, mismatched, or non-conformant `cryptosuite` **MUST** cause the entry to be rejected. Verifying only `proofPurpose` is **insufficient**.
-        - Keys that sign log-entry proofs and [[ref: witness]] proofs **MUST** be keys compliant with the `eddsa-jcs-2022` cryptosuite defined in [[spec:di-eddsa-v1.0]], identified in each proof by a [[ref: did:key]] `verificationMethod` or, for a log-entry proof, a `verificationHash`, as defined in [Proof Verification Methods](#proof-verification-methods).
+        - Keys that sign log-entry proofs and [[ref: witness]] proofs **MUST** be keys compliant with the `eddsa-jcs-2022` cryptosuite defined in [[spec:di-eddsa-v1.0]], identified in each proof by a [[ref: did:key]] `verificationMethod`, as defined in [Proof Verification Methods](#proof-verification-methods).
     - `did:webvh:1.0` -- v1.0 of this specification [[spec:didwebvh-v1.0]]. Resolvers **SHOULD** support this value so that did:webvh [[ref: DIDs]] created under v1.0, including those later upgraded to v2.0, remain resolvable. A [[ref: log entry]] whose active `method` is `did:webvh:1.0` **MUST** be processed as defined in [[spec:didwebvh-v1.0]]. The differences between v1.0 and v2.0 are listed in [Upgrading from v1.0 to v2.0](#upgrading-from-v10-to-v20).
     - Values for versions of this specification prior to v1.0 are not supported.
 - `scid`: The [[ref: SCID]] value for the DID.
@@ -1069,9 +1057,7 @@ To verify the [[ref: SCID]] of a `did:webvh` DID being resolved, the resolver
    1. The entry **MUST** have at least one proof.
    2. For each proof, take the [[ref: multikey]] from its
       `verificationMethod`, as defined in [Proof Verification
-      Methods](#proof-verification-methods). A proof on the first entry
-      **MUST** have a `verificationMethod`, and **MUST NOT** have a
-      `verificationHash`, as no key has been revealed before it. If two proofs have the same [[ref: multikey]], terminate the resolution
+      Methods](#proof-verification-methods). If two proofs have the same [[ref: multikey]], terminate the resolution
       process with an error.
    3. Sort and join the [[ref: multikeys]] as defined in step 1 of [Generate
       SCID](#generate-scid).
@@ -1167,10 +1153,9 @@ Each entry in the [[ref: DID Log]] **MUST** include a [[ref: Data Integrity]] `p
    `method` [[ref: parameters]] property.
 3. `proofPurpose` is `assertionMethod`,
 4. `verificationMethod` is the [[ref: did:key]] verification method of the
-   signing key, or, in place of `verificationMethod`, `verificationHash` is
-   the hash of a previously revealed signing key, as defined in [Proof
-   Verification Methods](#proof-verification-methods), and the key **MUST**
-   be an **authorized key** for the entry, as defined below.
+   signing key, as defined in [Proof Verification
+   Methods](#proof-verification-methods), and the key **MUST** be an
+   **authorized key** for the entry, as defined below.
 
 The first entry **MUST** have one proof from each of the keys bound into the
 [[ref: SCID]] (see [Generate SCID](#generate-scid)), and no other proof, and
@@ -1245,33 +1230,13 @@ by the chain of [[ref: entry hashes]].
 Each [[ref: Data Integrity]] proof defined by this specification — the proofs
 on [[ref: log entries]] and [[ref: witness]] proofs — identifies the key that
 signed it in its `verificationMethod`, using the [[ref: did:key]] DID URL of
-the key's verification method. That DID URL contains the full public key
-twice, which for a post-quantum key adds several kilobytes to every proof. So
-a proof on a [[ref: log entry]] **MAY** instead identify a key revealed in an
-earlier entry by the key's hash, in a `verificationHash` property. The proof is
-therefore stored in the [[ref: DID Log]] in one of two forms:
+the key's verification method. For example:
 
-- **With a `verificationMethod`:** the proof is stored exactly as it was
-  created and signed. For example:
+```json
+"verificationMethod": "did:key:z6MkgzBDcBFV3sk4ypPE5YXMZHmS213A3HpYY2LmcVKV15jr#z6MkgzBDcBFV3sk4ypPE5YXMZHmS213A3HpYY2LmcVKV15jr"
+```
 
-  ```json
-  "verificationMethod": "did:key:z6MkgzBDcBFV3sk4ypPE5YXMZHmS213A3HpYY2LmcVKV15jr#z6MkgzBDcBFV3sk4ypPE5YXMZHmS213A3HpYY2LmcVKV15jr"
-  ```
-
-- **With a `verificationHash`:** the `verificationMethod` property of the
-  signed proof is removed and replaced by a `verificationHash` property. A
-  resolver restores the `verificationMethod` before verifying the proof. For
-  example:
-
-  ```json
-  "verificationHash": "QmZreDcjvWEpyRFznQeExWNCsvMLk5i59AcRJJuQC8UodJ"
-  ```
-
-In both forms, the signature is over the proof with its
-`verificationMethod`, as the cryptosuite includes the proof's
-`verificationMethod` in what is signed.
-
-The `verificationMethod` of a proof:
+Every proof **MUST** have a `verificationMethod`, which:
 
 1. **MUST** be the identifier of the verification method of the signing
    key's [[ref: did:key]] DID, exactly as defined by the [[ref: did:key]]
@@ -1294,41 +1259,6 @@ The `verificationMethod` of a proof:
    [[ref: did:key]] specification. A resolver **MUST NOT** obtain the key from
    any other source.
 
-A proof on a [[ref: log entry]], other than the first entry, **MAY** have a
-`verificationHash` in place of its `verificationMethod`. A [[ref: witness]]
-proof **MUST NOT** have a `verificationHash`. To create such a proof, the
-[[ref: DID Controller]]:
-
-1. Creates and signs the [[ref: Data Integrity]] proof with its
-   `verificationMethod`, as above.
-2. Removes the `verificationMethod` property from the signed proof, and adds
-   a `verificationHash` property whose value is the hash of the signing key's
-   [[ref: multikey]], calculated as defined in [Next Key Hash Generation and
-   Verification](#next-key-hash-generation-and-verification).
-
-The signing key **MUST** be a [[ref: revealed key]]: a key identified by the
-`verificationMethod` of a proof on an earlier [[ref: log entry]] of the DID.
-A key is revealed by a proof on an entry that passes verification, whether
-the entry was processed under v1.0 or v2.0.
-
-A resolver **MUST** keep the [[ref: revealed keys]], and the hash of each,
-while processing the [[ref: DID Log]]. Before verifying a proof that has a
-`verificationHash`, the resolver **MUST**:
-
-1. Find the [[ref: revealed key]] whose hash, calculated with the hash
-   algorithm identified by the `verificationHash` [[ref: multihash]], is the
-   `verificationHash`. That hash algorithm **MUST** be one permitted for
-   `nextKeyHashes` by the version of this specification in effect. If there
-   is none, terminate the resolution process
-   with an error.
-2. Remove the `verificationHash` property from the proof, and add a
-   `verificationMethod` property whose value is the identifier of the
-   verification method of that key's [[ref: did:key]] DID, as defined above.
-
-The proof is then verified as any other proof. A proof that has both a
-`verificationMethod` and a `verificationHash`, or neither, **MUST** be
-rejected.
-
 The key identified by the proof is then checked against the
 [[ref: parameters]] of the DID: for a [[ref: log entry]] proof, as defined in
 [Authorized Keys](#authorized-keys), and for a [[ref: witness]] proof, as
@@ -1337,30 +1267,13 @@ defined in [The `witness` Parameter](#the-witness-parameter).
 Proofs on [[ref: log entries]] processed under v1.0, and the
 [[ref: witness]] proofs on those entries, use the v1.0 form of
 `verificationMethod`, a `did:key` DID URL as defined in
-[[spec:didwebvh-v1.0]], and do not use `verificationHash`. See [Upgrading
-from v1.0 to v2.0](#upgrading-from-v10-to-v20).
+[[spec:didwebvh-v1.0]]. See [Upgrading from v1.0 to
+v2.0](#upgrading-from-v10-to-v20).
 
-::: note
-**Why `verificationHash`.** Post-quantum public keys are large — an ML-DSA-44
-public key is 1,312 bytes, or about 1,750 characters as a [[ref: multikey]] —
-and, unlike a key that can be broken by a quantum computer, a post-quantum
-key is not exposed to that attack, and can sign many entries while its hash remains in the active
-`nextKeyHashes`. Repeating such a key in the proof of every entry it signs
-would add significant size to the [[ref: DID Log]]. With
-`verificationHash`, the key appears in the log once, in the first proof it
-signs, and each later proof refers to it by its 46-character hash. The
-hash is the same value that authorizes the key in `nextKeyHashes`.
-
-The proofs on a [[ref: log entry]] are not part of the input to its
-[[ref: entry hash]] or the [[ref: SCID]], so the form in which a proof is
-stored does not affect either. A copy of a [[ref: DID Log]] whose proofs are
-converted from one form to the other remains valid, as the signed proof, and
-so the signature, is unchanged.
-
-`verificationHash` is not used in [[ref: witness]] proofs because the witness
-proofs file is pruned (see [The Witness Proofs File](#the-witness-proofs-file)),
-so a proof that revealed a witness's key might not be kept.
-:::
+The full public key of a signing key appears in the [[ref: DID Log]] only in
+the [[ref: Data Integrity]] proofs it signs. The [[ref: parameters]] identify
+keys by their hashes only: `nextKeyHashes` for the keys authorized to sign
+[[ref: log entries]], and the witness `id` values for [[ref: witnesses]].
 
 #### DID Portability
 
@@ -1400,12 +1313,12 @@ signs an entry, in the proof's `verificationMethod`; the
   why an entry with no post-quantum proof **SHOULD** set a new
   `nextKeyHashes` (see [Post Quantum Attacks](#post-quantum-attacks)).
 - **Size.** A hash is 46 characters, where a post-quantum public key is
-  1,750 or more as a [[ref: multikey]]. With post-quantum keys, committing by
-  hash, and identifying revealed keys in later proofs by their hash (see
-  [Proof Verification Methods](#proof-verification-methods)), keeps the
-  [[ref: DID Log]] considerably smaller than listing the keys would. A
-  [[ref: DID Controller]] can commit to a post-quantum key once and use it for
-  as many entries as it wants.
+  1,750 or more as a [[ref: multikey]]. Committing by hash keeps the full
+  public key out of the [[ref: parameters]]: it appears only in the
+  [[ref: Data Integrity]] proofs that the key signs (see [Proof Verification
+  Methods](#proof-verification-methods)). A [[ref: DID Controller]] can
+  commit to a post-quantum key once and use it for as many entries as it
+  wants.
 
 Committing to the next keys by hash is known as
 [[ref: key pre-rotation]]. See the
@@ -1627,8 +1540,7 @@ Where:
 The `verificationMethod` of each witness proof is the [[ref: did:key]]
 verification method of the witness's key, and the proof is verified using
 only that key, as defined in [Proof Verification
-Methods](#proof-verification-methods). A witness proof **MUST NOT** use a
-`verificationHash`. The
+Methods](#proof-verification-methods). The
 proof is then attributed to a witness as defined in [The `witness`
 Parameter](#the-witness-parameter).
 

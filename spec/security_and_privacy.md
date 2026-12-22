@@ -254,9 +254,7 @@ verification algorithm in this specification.
 and `proofPurpose` required by the active `method`, and a
 `verificationMethod` that is the signing key's [[ref: did:key]] verification
 method, with the fragment the [[ref: did:key]] specification defines for the
-key type, or, on a log-entry proof after the first entry only, a
-`verificationHash` matching a key revealed in an earlier entry's proof,
-restored to its `verificationMethod` before verification; no `updateKeys` in any
+key type; no `updateKeys` in any
 v2.0 entry; the first entry's proof keys, sorted and space-separated as the
 `versionId`, reproduce the [[ref: SCID]], with no duplicate or extra proofs;
 `nextKeyHashes` explicit in the first entry; every proof on a later entry
@@ -265,7 +263,7 @@ signed by a distinct key that hashes to a value in the active
 v1.0 to v2.0](#upgrading-from-v10-to-v20)); no `nextKeyHashes` set with the
 hash of a key that has signed an entry.
 
-**Witnesses:** `threshold` is positive integer ≤ count of distinct `witnesses[].id`; all `witnesses[].id` distinct; threshold met by counting verified proofs from distinct witness identifiers, not total proof count; each accepted proof's `versionId` corresponds to an entry in the `did.jsonl` being verified; every `witnesses[].id` in a list set under v2.0 is a key hash; no `verificationHash` in witness proofs; proofs verified using only the [[ref: multikey]] in the `did:key` DID of the `verificationMethod`; a proof counts for a witness only if the hash of that key equals the witness's `id` (or, for a list set under v1.0, the key equals the body of the `did:key` `id`).
+**Witnesses:** `threshold` is positive integer ≤ count of distinct `witnesses[].id`; all `witnesses[].id` distinct; threshold met by counting verified proofs from distinct witness identifiers, not total proof count; each accepted proof's `versionId` corresponds to an entry in the `did.jsonl` being verified; every `witnesses[].id` in a list set under v2.0 is a key hash; proofs verified using only the [[ref: multikey]] in the `did:key` DID of the `verificationMethod`; a proof counts for a witness only if the hash of that key equals the witness's `id` (or, for a list set under v1.0, the key equals the body of the `did:key` `id`).
 
 **Failure modes:** unknown parameter values, malformed `witness`, hash algorithm mismatch, and cryptosuite mismatch all **MUST** fail resolution — never silently coerced.
 

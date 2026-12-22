@@ -299,10 +299,6 @@
                     "type": "string",
                     "pattern": "^did:key:z6Mk[1-9A-HJ-NP-Za-km-z]+#z6Mk[1-9A-HJ-NP-Za-km-z]+$"
                 },
-                "verificationHash": {
-                    "type": "string",
-                    "pattern": "^[1-9A-HJ-NP-Za-km-z]+$"
-                },
                 "created": {
                     "type": "string",
                     "format": "date-time"
@@ -316,19 +312,8 @@
                 "type",
                 "cryptosuite",
                 "proofPurpose",
-                "proofValue"
-            ],
-            "oneOf": [
-                {
-                    "required": [
-                        "verificationMethod"
-                    ]
-                },
-                {
-                    "required": [
-                        "verificationHash"
-                    ]
-                }
+                "proofValue",
+                "verificationMethod"
             ]
         }
     }
