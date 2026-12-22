@@ -683,7 +683,7 @@ verifiable [[ref: DID Log Entry]] follows a similar process to the
 7. If [[ref: Key Pre-Rotation]] is being used, the hash of all `updateKeys` entries
    in the `parameters` property **MUST** match a hash in
    the array of `nextKeyHashes` [[ref: parameter]] from the previous [[ref: DID log]] entry with the exception of the first entry, as defined in the
-   [Key [[ref: Pre-Rotation]] Hash Generation and Verification](#pre-rotation-key-hash-generation-and-verification)
+   [Pre-Rotation Key Hash Generation and Verification](#pre-rotation-key-hash-generation-and-verification)
    section of this specification.
 8. The proof JSON object **MUST** be added as the value of the `proof` property in the [[ref: log entry]].
 9. The entry **MUST** be made a [[ref: JSON Line]] by removing extra whitespace, adding a `\n`
@@ -1008,9 +1008,11 @@ Resolvers **MUST** reject an entry whose proof fails *any* check. A structurally
 an entry's `proof` array can contain more than one proof, as
 [[ref: Data Integrity]] has always permitted. A [[ref: DID Controller]]
 might, for example, sign entries with both an Ed25519 key and an
-[[ref: ML-DSA]] key, so that the DID is protected by a post-quantum proof
-while verifiers that support only `eddsa-jcs-2022` can still check the
-Ed25519 one. Each proof is separate, with its own key; this specification
+[[ref: ML-DSA]] key while moving the DID to post-quantum keys. This does not
+let a resolver that supports only `eddsa-jcs-2022` keep resolving the DID:
+a resolver has to verify every proof on an entry, and once an entry has a
+post-quantum proof, every later entry has to have one (see [Post-Quantum
+Proofs](#post-quantum-proofs)). Each proof is separate, with its own key; this specification
 does not use composite signatures, in which a single signature combines two
 algorithms. The requirements in this section apply to each proof, and a key
 **MUST NOT** sign more than one of an entry's proofs. See [Post Quantum
