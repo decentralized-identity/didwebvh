@@ -119,7 +119,7 @@ are listed in the [Version Changelog](#didwebvh-version-changelog).
    schema](https://raw.githubusercontent.com/decentralized-identity/didwebvh/refs/heads/main/schemas/v2.0/log_entry.json).
 
 6. **IP addresses.** v1.0 does not permit an IP address in a DID. v2.0 permits
-   a public IPv4 or IPv6 address in place of the domain name, provided the web
+   an IPv4 or IPv6 address in place of the domain name, provided the web
    server has a TLS certificate issued for that IP address, as defined in
    [IP Addresses](#ip-addresses).
    - A DID that uses a domain name is not affected.

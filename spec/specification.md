@@ -4,8 +4,8 @@
 
 The target system of the `did:webvh` DID method is the web host identified by
 the DID, verified by processing a log of DID versions. The host is identified
-by either a domain name, resolved through the Domain Name System (DNS), or a
-public IP address for which the host has a TLS certificate (see
+by either a domain name, resolved through the Domain Name System (DNS), or an
+IP address for which the host has a TLS certificate (see
 [IP Addresses](#ip-addresses)).
 
 ### Method Name
@@ -235,10 +235,11 @@ certificates and by `did:web` resolvers, and they satisfy the [[spec:DID-CORE]]
 
 #### IP Addresses
 
-A `did:webvh` DID **MAY** use a public IPv4 or IPv6 address in place of a
-domain name, so that a [[ref: DID Controller]] can publish a DID without
-registering a domain name. The [[ref: DID Log]] is still published using
-HTTPS, so the web server needs a TLS certificate issued for the IP address.
+A `did:webvh` DID **MAY** use an IPv4 or IPv6 address in place of a domain
+name, so that a [[ref: DID Controller]] can publish a DID without registering a
+domain name, or from a host that has none, such as one on an intranet. The
+[[ref: DID Log]] is still published using HTTPS, so the web server needs a TLS
+certificate issued for the IP address.
 
 Each IP address has exactly one valid form in a `did:webvh` DID:
 
@@ -264,25 +265,53 @@ contain the IP address as a `subjectAltName` entry of type `iPAddress`, matched
 as specified in [[spec:RFC9525]]. An IP address that appears only in the
 certificate's common name, or in a `dNSName` entry, **MUST NOT** be accepted.
 
-**Public addresses only.** The address **SHOULD** be one that is reachable on
-the public internet. By default, resolvers do not connect to any other address,
-as specified in
-[Resolver Transport Hardening](#resolver-transport-hardening-ssrf-and-network-boundary).
+**Address policy.** Whether a resolver connects to a given address is a
+matter of resolver policy, as specified in [Resolver Transport
+Hardening](#resolver-transport-hardening-ssrf-and-network-boundary). By
+default, resolvers do not connect to addresses that are not globally reachable,
+such as private and loopback addresses, but an operator can allow specific
+address ranges. A DID that uses a private address, for example on an intranet,
+can therefore be resolved only by resolvers configured to allow that address.
 
-**Choosing an IP address.** IP addresses are often reassigned, for example when
-a cloud server is replaced or a hosting provider is changed, and the DID stops
-resolving when that happens. [[ref: DID Controllers]] **SHOULD** use a domain
-name if they have one. [[ref: DID Controllers]] that use an IP address
-**SHOULD** set `portable` to `true` when creating the DID, so that it can later
-be moved to another address or to a domain name (see
-[DID Portability](#did-portability)). `portable` cannot be set to `true` after
-the first [[ref: log entry]].
+**Choosing an IP address.** Using an IP address instead of a domain name has
+tradeoffs:
+
+- It removes DNS and the domain registrar from what is needed to resolve the
+  DID.
+- It rules out publishing a parallel `did:web` DID (see [Publishing a Parallel
+  `did:web` DID](#publishing-a-parallel-didweb-did)).
+- It ties the DID to an address that may change. Some addresses are very
+  stable, such as a static allocation or an intranet address. Others are
+  reassigned often, for example when a cloud server is replaced or a hosting
+  provider is changed, and the DID stops resolving at its HTTPS location when
+  that happens.
+
+`portable` cannot be set to `true` after the first [[ref: log entry]], so a
+[[ref: DID Controller]] that expects the address to change needs to decide
+when creating the DID whether to make it portable (see [DID
+Portability](#did-portability)). Portability helps with a planned move: the
+[[ref: DID Controller]] still holds the old address, and can serve a redirect
+from it to the new location. After an unplanned loss of the address, the DID
+stops resolving at its HTTPS location whether or not it is portable, and only
+[[ref: watchers]] can still provide the [[ref: DID Log]]. Setting `portable`
+also has a cost, as it lets whoever controls the DID's authorized keys move the
+DID.
 
 ::: note Obtaining a certificate for an IP address
-Some certificate authorities issue publicly trusted certificates for IP
+Some certificate authorities issue publicly trusted certificates for public IP
 addresses. For example, [Let's Encrypt](https://letsencrypt.org/2026/01/15/6day-and-ip-general-availability.html)
 issues them for IPv4 and IPv6 addresses at no cost. Those certificates are
 valid for about six days, so renewal has to be automated.
+
+Public certificate authorities do not issue certificates for private
+addresses. A DID that uses a private address, such as one on an intranet, uses
+a certificate from a private certificate authority that the resolvers in that
+network are configured to trust.
+
+TLS clients do not send the Server Name Indication (SNI) extension
+[[spec:RFC6066]] when connecting to an IP address, so the certificate that the
+web server presents by default on that address has to be the one issued for
+it.
 :::
 
 ### The DID to HTTPS Transformation
@@ -811,6 +840,13 @@ As described in [[spec:DID-EXTENSION-RESOLUTION]], the following values **MUST**
 
 - `notFound` — The [[ref: DID Log]] or the resource referenced by a DID URL was not found. If the [[ref: DID Log]] does not exist at the DID's designated HTTPS location (according to the [DID-to-HTTPS Transformation](#the-did-to-https-transformation)), the resolver **MAY** attempt to retrieve it from alternative sources, such as [[ref: Watchers]], for verification and resolution.
 - `invalidDid` — Any error that renders the `did:webvh` DID invalid during resolution.
+- `addressNotAllowed` — The resolver did not connect to the DID's HTTPS
+  location because its address is not allowed by the resolver's address
+  policy, as defined in [Resolver Transport
+  Hardening](#resolver-transport-hardening-ssrf-and-network-boundary). This
+  applies both to an [IP address](#ip-addresses) in the DID and to an address
+  obtained by DNS resolution of a domain name. The DID itself can be valid, and
+  a resolver with a different address policy might resolve it.
 
 Resolvers **SHOULD** populate the `problemDetails` field to aid in diagnosing and understanding resolution failures. The [did:webvh information site](https://didwebvh.info) may serve as a non-normative reference for common `did:webvh` resolution error types and explanations.
 

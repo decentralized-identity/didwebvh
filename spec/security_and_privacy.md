@@ -91,11 +91,13 @@ DID resource retrieval endpoints **MUST** be authenticated using TLS server auth
 A `did:webvh` resolver acts as an HTTP client on behalf of an untrusted DID string — a Server-Side Request Forgery vector without explicit safeguards. Resolvers **MUST**:
 
 1. **No automatic redirects.** Do not auto-follow HTTP 3xx responses when fetching `did.jsonl` or `did-witness.json`. If redirect-following is an opt-in, re-apply every check below at each target.
-2. **Non-public address rejection.** Check the address the resolver is about to connect to, whether it comes from an [IP address](#ip-addresses) in the DID or from DNS resolution, and make the connection to the address that was checked.
-   - An IP address in the DID **MUST** first be validated as specified in [IP Addresses](#ip-addresses), so that alternative spellings of an address are rejected. If the address is a multicast address, or is in a block that the IANA IPv4 or IPv6 Special-Purpose Address Registry [[spec:RFC6890]] does not mark as globally reachable, resolution **MUST** fail with `invalidDid` before any network request is made.
-   - If an IPv6 address contains an IPv4 address (for example, the IPv4-mapped prefix `::ffff:0:0/96`, the NAT64 prefix `64:ff9b::/96` or the 6to4 prefix `2002::/16`), the IPv4 address **MUST** also pass these checks.
-   - Default deny for addresses obtained from DNS resolution: loopback (`127.0.0.0/8`, `::1`), private (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`), link-local (`169.254.0.0/16`, `fe80::/10`).
-   - Dev opt-ins permitted but off by default.
+2. **Address policy.** Check the address the resolver is about to connect to against the resolver's address policy, whether the address is an [IP address](#ip-addresses) in the DID or comes from DNS resolution, and make the connection to the address that was checked.
+   - An IP address in the DID **MUST** first be validated as specified in [IP Addresses](#ip-addresses), so that alternative spellings of an address are rejected. An address that fails validation makes the DID invalid, and resolution **MUST** fail with `invalidDid`.
+   - By default, the policy **MUST** deny multicast addresses, and any address in a block that the IANA IPv4 or IPv6 Special-Purpose Address Registry [[spec:RFC6890]] does not mark as globally reachable. These include loopback (`127.0.0.0/8`, `::1`), private (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`), link-local (`169.254.0.0/16`, `fe80::/10`), shared (`100.64.0.0/10`), "this network" (`0.0.0.0/8`) and benchmarking (`198.18.0.0/15`) addresses. The same check applies to an address in the DID and to an address from DNS resolution.
+   - If an IPv6 address contains an IPv4 address (for example, the IPv4-mapped prefix `::ffff:0:0/96`, the NAT64 prefix `64:ff9b::/96` or the 6to4 prefix `2002::/16`), the IPv4 address **MUST** also pass the check.
+   - An operator **MAY** configure the resolver to allow specific address ranges, for example so that a resolver deployed inside an intranet can resolve DIDs hosted on that intranet. A resolver that accepts DIDs from untrusted sources and can reach an internal network **SHOULD NOT** allow that network's addresses.
+   - If the address is not allowed, resolution **MUST** fail with `addressNotAllowed`. For an IP address in the DID, this happens before any network request is made.
+   - This requirement applies to resolvers that control DNS resolution and the connection. A resolver running in a web browser cannot see or choose the address that the browser connects to, and relies on the browser's own protections.
 3. **Case-insensitive port separator.** Per [[spec:rfc3986]] §2.1, both `%3A` and `%3a` **MUST** be recognized as a port separator.
 4. **Domain percent-encoding.** No other percent-encoding is permitted in the domain component, except the `%5B`, `%5D` and `%3A` of an IPv6 address.
 5. **Re-validate paths after decoding.** All path checks apply to decoded values. Percent-encoded traversal sequences (`%2E%2E`, `%2e%2e`) **MUST** be rejected after decoding.
@@ -153,7 +155,7 @@ different domain.
 
 ### IP Address Reassignment
 
-A `did:webvh` DID can use a public [IP address](#ip-addresses) instead of a
+A `did:webvh` DID can use an [IP address](#ip-addresses) instead of a
 domain name, provided the web server has a TLS certificate issued for that IP
 address. If the address is reassigned, its new holder can obtain a valid TLS
 certificate for it and control what is served at the location of the
@@ -164,11 +166,20 @@ resolving, or serve an older copy of the [[ref: DID Log]] that leaves out recent
 updates. The same is true when a domain name changes hands, but IP addresses
 tend to be reassigned more often and with less notice.
 
-[[ref: DID Controllers]] that use an IP address **SHOULD** make the DID
-portable, and **SHOULD** move or deactivate the DID before giving up the
-address. Using [[ref: watchers]] gives clients another source for the
-[[ref: DID Log]]. Clients **MUST NOT** treat an IP address in a DID as evidence
-of who the [[ref: DID Controller]] is.
+A [[ref: DID Controller]] that plans to give up the address can first move
+the DID, if it is portable, or deactivate it (see [IP
+Addresses](#ip-addresses)). Using [[ref: watchers]] gives clients another
+source for the [[ref: DID Log]]. Clients **MUST NOT** treat an IP address in a
+DID as evidence of who the [[ref: DID Controller]] is.
+
+Being able to obtain a certificate for an address is a weaker notion of
+holding it than it is for a domain name. Where an address is shared, for
+example behind NAT, on shared hosting or on some cloud load balancers, anyone
+who can answer a certificate authority's validation challenge on that address
+can obtain a certificate for it. The [[ref: SCID]] and the
+[[ref: DID Controller]]'s keys still protect the integrity of the
+[[ref: DID Log]], but such a party can stop the DID from resolving, or serve an
+older copy of the [[ref: DID Log]], as described above.
 
 ### Cross-Origin Resource Sharing (CORS) Policy Considerations
 
@@ -195,7 +206,7 @@ implementers auditing their own resolver implementations. An entry appearing
 here does not restate or replace the normative requirements defined in the
 verification algorithm in this specification.
 
-**Transport:** HTTPS only; no auto 3xx; accept an IP address in the DID only in its single valid form; reject IP addresses that are not globally reachable, including IPv4 addresses inside IPv6 addresses; require an `iPAddress` certificate entry for an IP address; reject private/loopback/link-local DNS resolutions in production; normalize percent-encoding case; validate path segments after decoding (`.`, `..`, `/`, `\`, NUL, leading/trailing whitespace); enforce max response size with `Content-Length` first; enforce a wall-clock timeout.
+**Transport:** HTTPS only; no auto 3xx; accept an IP address in the DID only in its single valid form; check every address, from the DID or from DNS, against one address policy that by default denies addresses that are not globally reachable, including IPv4 addresses inside IPv6 addresses, and fail with `addressNotAllowed` if it is refused; connect to the address that was checked; require an `iPAddress` certificate entry for an IP address; normalize percent-encoding case; validate path segments after decoding (`.`, `..`, `/`, `\`, NUL, leading/trailing whitespace); enforce max response size with `Content-Length` first; enforce a wall-clock timeout.
 
 **Log structure:** unbroken `1, 2, 3, ...` version sequence; strictly increasing UTC ISO8601 `versionTime`; every `versionTime` ≤ now (bounded skew); `entryHash` chain verified for every entry; `method` is an explicitly supported value (never silently downgraded).
 
