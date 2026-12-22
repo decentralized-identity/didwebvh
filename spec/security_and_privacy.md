@@ -16,6 +16,7 @@ Implementations of `did:webvh` **MUST** mitigate the following classes of attack
   - **Mitigations (non-exhaustive):**
     - **Resolver cache-and-compare:** Resolvers **SHOULD** remember the latest `versionId` previously observed for a DID and **SHOULD** warn or fail resolution when presented with a truncated log.
     - **Witness verification:** Where DID Controllers utilize witnesses, resolvers **MUST** verify that all entries are properly witnessed according to the [Witness Verification](#did-witnesses) section of this specification. Notably, witness proofs of unpublished or truncated entries **MUST** be ignored.
+    - **Heartbeat:** For a DID with a `heartbeat`, a truncated log is detected once the current time passes the [[ref: heartbeat deadline]] of its last entry, and the DID is deactivated. A heartbeat limits how long a truncated log can be passed off as current, to at most one heartbeat period. See [Heartbeat](#heartbeat).
     - **Multi-source resolution:** Resolvers **MAY** attempt retrieval from multiple [`did:webvh` Watchers](#did-watchers) and detect divergence in latest entries.
     - **End-to-end TLS:** While signatures detect per-entry tampering, use of TLS **SHOULD** be enforced to reduce opportunities for active truncation in transit.
 
@@ -56,23 +57,27 @@ Residual risks include:
 - Compromise of the web hosting infrastructure serving the DID resources.
   - While this can impact access to the DID Log and associated files, it does not compromise the integrity of the log entries themselves, nor the verifiability of the DID.
 - Compromise of controller private keys.
-  - A `did:webvh` [[ref: DID Controller]] can mitigate this risk through the use of [pre-rotation keys](#pre-rotation-key-hash-generation-and-verification).
-  - In doing so, [[ref: DID Controllers]] **SHOULD** avoid reusing revealed pre‑rotation keys. While not invalid per this specification, re‑use of a pre‑rotation key after disclosure reduces compromise containment. Mitigation: follow the one‑time‑use best practice and securely destroy revealed private keys (see [Pre‑rotation Key Hash Generation and Verification](#pre-rotation-key-hash-generation-and-verification)). Resolvers are **NOT REQUIRED** to enforce this, but **MAY** warn.
+  - [Committed next keys](#next-key-hash-generation-and-verification) limit this risk: a key committed in `nextKeyHashes` but not yet used is not revealed, and a key that has signed can sign again only until the [[ref: DID Controller]] sets a new `nextKeyHashes` that does not list it. While a key that has signed remains authorized, an attacker that steals its private key can sign an entry that sets a `nextKeyHashes` of the attacker's own, and so take control of the DID. Setting a new `nextKeyHashes` in every entry leaves a key that has signed an entry with no further use, so that the theft of its private key does not put the DID at risk.
   - Additional good security practices **SHOULD** also be followed, such as using hardware security modules (HSMs) or secure enclaves for key storage, enforcing strong access controls, maintaining secure backups of critical keys, and performing regular key rotations.
 - Weaknesses in underlying cryptographic algorithms after deployment.
 - Misconfiguration of cache control or TTL values.
+- Limits of the heartbeat.
+  - The heartbeat is checked against the `versionTime` that the [[ref: DID Controller]] puts in each entry, not against when the entry was published. Because a resolver rejects only `versionTime` values in the future, a holder of authorized keys can sign entries in advance with later `versionTime` values and publish them later, so that the DID appears to be maintained. Committing to next keys does not prevent this, as any key in the active `nextKeyHashes` can sign such entries.
+  - In the same way, a [[ref: DID Controller]] that has missed a deadline can publish an entry with an earlier `versionTime`, before the deadline and after the previous entry's. A resolver that found the miss from its own clock then sees the DID as active again, which is why such a miss is not permanent. A heartbeat shows that the holder of an authorized key signed entries with the given times, not when they were published.
+  - A heartbeat that is too short for the [[ref: DID Controller]]'s publishing process, including collecting [[ref: witness]] proofs, can deactivate a DID by accident. The deactivation is permanent once a late entry is published. The `heartbeat` can be made shorter later, but not longer, so a period with room to spare is safer.
+  - Resolvers that ignore the [[ref: heartbeat deadline]] when caching can return a DID that has since been deactivated.
 - Implementation errors in DID resolvers or controllers.
 - Resolvers operating in contexts where they may encounter large numbers of previously-unseen DIDs — such as open verification services — face elevated resource exhaustion risk and are advised to implement rate limiting and monitoring for abusive resolution patterns, with the ability to block offending sources.
 
 ### Integrity Protection and Update Authentication
 
-All DID operations (create, update, deactivate) are integrity-protected by the cryptographic verification of DID Log entries. Update authentication is provided by verifying the [[ref: DID Controller]]'s proof(s) against the valid `updateKeys` in the DID [[ref: Parameters]].
+All DID operations (create, update, deactivate) are integrity-protected by the cryptographic verification of [[ref: DID Log entries]]. Update authentication is provided by verifying the [[ref: DID Controller]]'s proof(s) against the keys authorized for the entry: the keys bound into the [[ref: SCID]] for the first entry, or a key whose hash is in the active `nextKeyHashes` (see [Authorized Keys](#authorized-keys)).
 
 Because a `did:webvh` DID document and its associated log entries are self-certifying, they can be verified and trusted regardless of how they are retrieved — whether directly from the host, via a cache, through a CDN, from a [DID Watcher](#did-watchers), or via a trusted resolver service. The verification process ensures authenticity and integrity independent of the transport channel.
 
 ### Authentication Characteristics
 
-The authentication of DID updates is based on possession of the private keys associated with the update and pre-rotation keys. The security of the DID therefore depends on the strength of these keys, their secure storage, and the cryptographic algorithms used.
+The authentication of DID updates is based on possession of the private keys associated with the keys that sign the first entry, which are bound into the [[ref: SCID]], and the keys committed in `nextKeyHashes`. The security of the DID therefore depends on the strength of these keys, their secure storage, and the cryptographic algorithms used.
 
 ### Unique Assignment of DIDs
 
@@ -161,8 +166,81 @@ and refer to [did:web Security and Privacy Considerations](https://w3c-ccg.githu
 
 ### Post Quantum Attacks
 
-The `did:webvh` [[ref: Key Pre-Rotation]] approach provides enough flexibility for "post-quantum safety".
-For guidance on post-quantum attacks mitigation, implementers **SHOULD** refer to the [corresponding Implementation Guide section](https://didwebvh.info/latest/implementers-guide/prerotation-keys/#post-quantum-attacks).
+A sufficiently capable quantum computer is expected to be able to calculate
+the private key of an elliptic curve key pair, such as an Ed25519 key used with
+the `eddsa-jcs-2022` cryptosuite, from its public key. An attacker able to do
+so could use any public key it sees to sign an update to the DID.
+
+`did:webvh` commits, by hash in `nextKeyHashes`, to the keys that can sign
+later entries. This technique, known as [[ref: key pre-rotation]], limits
+this threat for the keys that authorize updates, when the
+[[ref: DID Controller]] sets a new `nextKeyHashes` in every entry signed
+with such a key, as this specification recommends:
+
+- A key that can sign the next [[ref: log entry]] is published only as a hash,
+  in the active `nextKeyHashes`. Calculating a public key from
+  its hash is not expected to become feasible with a quantum computer, so the
+  attack cannot start until the key is revealed.
+- A key is revealed only when it signs an entry. If that entry sets a new
+  `nextKeyHashes`, the key is no longer authorized, and, as a
+  [[ref: used key]], it can never be committed to again. Calculating its
+  private key therefore does not let the attacker extend the
+  genuine [[ref: DID Log]].
+
+A [[ref: DID Controller]] that omits `nextKeyHashes` from an entry signed
+with such a key leaves the revealed key authorized to sign the next entry,
+so an attacker that calculates its private key could extend the genuine
+[[ref: DID Log]]. A post-quantum key is not exposed to this attack, so it
+can sign many entries, which is why this specification recommends a new
+`nextKeyHashes` only for entries that have no post-quantum proof. This
+addresses only the quantum attack: while a key that has signed remains
+authorized, theft of its private key still lets an attacker take control
+of the DID, as described in [Residual Risks](#residual-risks).
+
+Some exposure remains:
+
+- **Alternative entries signed with revealed keys.** Each published entry
+  reveals the key that signed it. An attacker that calculates that private key
+  can sign a *different* entry in the same position, starting an alternative
+  log that replaces the genuine entry and every entry after it. In the
+  alternative log the key is still authorized, so the entry verifies, and
+  committing to the next keys does not prevent this. The same applies to an entry
+  that has been shared, such as with [[ref: witnesses]], but not yet
+  published. For resolvers to use the alternative log, the attacker would
+  also have to:
+  - obtain write access to the web location of the [[ref: DID Log]] and
+    replace the published log, and
+  - if [[ref: witnesses]] are active, provide the threshold of witness proofs
+    for the alternative entries, which an attacker able to calculate private
+    keys can do by calculating the witnesses' private keys as well (see
+    below).
+
+  A replaced log can be detected by [[ref: watchers]] and others holding a
+  copy of the earlier log, whose entries diverge from it.
+- **Keys in the DIDDoc.** Committing to the next keys protects only the keys
+  that authorize updates. Verification methods in the [[ref: DIDDoc]] are public, so a
+  [[ref: DID Controller]] **SHOULD NOT** also use a key that authorizes updates
+  as a verification method in the [[ref: DIDDoc]].
+- **Witness keys.** The `witness` [[ref: parameter]] lists only the hashes
+  of [[ref: witness]] public keys, but each witness's public key is published
+  with its first witness proof and is reused for its later proofs, so an
+  attacker able to calculate the private key from a published public key
+  could forge that witness's proofs. Witness lists set under v1.0 publish
+  the keys themselves, as `did:key` DIDs. Witnesses alone do not allow an attacker to
+  extend the genuine log, because each entry also has to be signed by an
+  authorized key, but they do not stop the alternative entries described
+  above.
+- **DIDs not yet upgraded.** A v1.0 DID that does not use `nextKeyHashes` has its
+  update keys published in `updateKeys` and can use them repeatedly, so it does
+  not have this protection until it is upgraded to v2.0.
+
+The defence against an attacker able to calculate private keys is to move to
+a post-quantum cryptosuite, by upgrading the `method` version to one that
+permits it (see [Cryptographic Agility](#cryptographic-agility) and
+[Upgrading a DID](#upgrading-a-did)), before such an attack is possible. For
+more guidance on mitigating post-quantum attacks, implementers are advised to
+consult the [corresponding Implementation Guide
+section](https://didwebvh.info/latest/implementers-guide/prerotation-keys/#post-quantum-attacks).
 
 ### Resolver Validation Checklist (informative)
 
@@ -174,16 +252,26 @@ verification algorithm in this specification.
 
 **Transport:** HTTPS only; no auto 3xx; reject IP literals before & after percent-decoding; reject private/loopback/link-local DNS resolutions in production; normalize percent-encoding case; validate path segments after decoding (`.`, `..`, `/`, `\`, NUL, leading/trailing whitespace); enforce max response size with `Content-Length` first; enforce a wall-clock timeout.
 
-**Log structure:** unbroken `1, 2, 3, ...` version sequence; strictly increasing UTC ISO8601 `versionTime`; every `versionTime` ≤ now (bounded skew); `entryHash` chain verified for every entry; `method` is an explicitly supported value (never silently downgraded).
+**Log structure:** unbroken `1, 2, 3, ...` version sequence; strictly increasing UTC [[spec:ISO8601]] `versionTime`; every `versionTime` ≤ now (bounded skew); `entryHash` chain verified for every entry; `method` is an explicitly supported value (never silently downgraded).
 
 **SCID & identity:** first entry's `parameters.scid` is the genesis self-hash; every entry's `state.id` parses as a `did:webvh` DID; every entry's `state.id` [[ref: SCID]] equals first entry's `parameters.scid` and [[ref: SCID]] in the DID; requested DID matches at least one entry's `state.id`; `portable: true` only in first entry; [[ref: SCID]] never changes.
 
 **Keys & proofs:** every proof has `type: DataIntegrityProof`, the `cryptosuite`
-and `proofPurpose` required by the active `method`; `verificationMethod` key in
-active `updateKeys`; under pre-rotation, `updateKeys` explicit in every entry
-and every key hashes to a value in previous `nextKeyHashes`.
+and `proofPurpose` required by the active `method`, and a
+`verificationMethod` that is the signing key's [[ref: did:key]] verification
+method, with the fragment the [[ref: did:key]] specification defines for the
+key type; no `updateKeys` in any
+v2.0 entry; the first entry's proof keys, sorted and space-separated as the
+`versionId`, reproduce the [[ref: SCID]], with no duplicate or extra proofs;
+`nextKeyHashes` explicit in the first entry; every proof on a later entry
+signed by a distinct key that hashes to a value in the active
+`nextKeyHashes` (or, for an upgrading entry, as defined in [Upgrading from
+v1.0 to v2.0](#upgrading-from-v10-to-v20)); no `nextKeyHashes` set with the
+hash of a key that has signed an entry.
 
-**Witnesses:** `threshold` is positive integer ≤ count of distinct `witnesses[].id`; all `witnesses[].id` distinct; threshold met by counting verified proofs from distinct witness identifiers, not total proof count; each accepted proof's `versionId` corresponds to an entry in the `did.jsonl` being verified; proofs verified with key from the `did:key` body; `did:key` DID URL in proofs references the same key material in body and fragment (multibase values byte-equal).
+**Heartbeat:** `heartbeat` is a valid, non-zero [[spec:ISO8601]] [duration](https://www.rfc-editor.org/rfc/rfc3339#appendix-A), and is never removed or set to a value with a later deadline; every otherwise valid entry's `versionTime` is before the previous entry's [[ref: heartbeat deadline]] (no tolerance), else processing stops at the previous entry and the DID is deactivated; the current time is no later than the last entry's heartbeat deadline plus tolerance, else the DID is deactivated, re-evaluated on each retrieval; cached results are not served past the deadline, whatever the `ttl`.
+
+**Witnesses:** `threshold` is positive integer ≤ count of distinct `witnesses[].id`; all `witnesses[].id` distinct; threshold met by counting verified proofs from distinct witness identifiers, not total proof count; each accepted proof's `versionId` corresponds to an entry in the `did.jsonl` being verified; every `witnesses[].id` in a list set under v2.0 is a key hash; proofs verified using only the [[ref: multikey]] in the `did:key` DID of the `verificationMethod`; a proof counts for a witness only if the hash of that key equals the witness's `id` (or, for a list set under v1.0, the key equals the body of the `did:key` `id`).
 
 **Failure modes:** unknown parameter values, malformed `witness`, hash algorithm mismatch, and cryptosuite mismatch all **MUST** fail resolution — never silently coerced.
 
