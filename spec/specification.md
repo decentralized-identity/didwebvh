@@ -1523,7 +1523,7 @@ and for `did:webvh:{SCID}:example.com:dids:issuer`, it is
 
 #### The `/whois` Service
 
-The `/whois` DID URL path draws on the `WHOIS` protocol [[spec-inform:rfc3912]]:
+The `/whois` DID URL path draws on the `WHOIS` protocol [[spec:rfc3912]]:
 submit a request about a domain name and get back what is published about
 it. Dereferencing `<did>/whois` returns a [[ref: Linked-VP]], published by the
 [[ref: DID Controller]] and signed by the DID, containing
