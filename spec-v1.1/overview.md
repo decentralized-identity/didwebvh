@@ -67,8 +67,9 @@ The following is a `tl;dr` summary of how `did:webvh` works:
     2. `versionTime` -- as asserted by the [[ref: DID Controller]].
     3. `parameters` -- a set of [[ref: parameters]] that impact the processing of the current and
       future [[ref: log entries]].
-        - Example [[ref: parameters]] are the version of the `did:webvh` specification and
-        hash algorithm being used, as well as the [[ref: SCID]] and update key(s).
+        - Example [[ref: parameters]] are the version of the `did:webvh` specification
+        being used, the [[ref: SCID]], and the hashes of the keys that can
+        sign later entries.
     4. `state` -- the new version of the [[ref: DIDDoc]].
     5. A [[ref: Data Integrity]] (DI) proof across the entry, signed by a [[ref: DID Controller]]-authorized key to update the [[ref: DIDDoc]].
     6. If the [[ref: DID Controller]] enables support for DID [[ref: witnesses]], an
@@ -115,7 +116,7 @@ The `did:webvh` DID Method introduces what we hope will be a widely embraced con
 all [[ref: DID Methods]] -- the `/whois` path. This feature harkens back to the `WHOIS`
 protocol that was created in the 1970s to provide a directory about people and
 entities in the early days of ARPANET. In the 80's, `whois` evolved into
-[[spec-inform:rfc920]] that has expanded into the [global
+[[spec:rfc0920]] that has expanded into the [global
 whois](https://en.wikipedia.org/wiki/WHOIS) feature we know today as
 [[spec-inform:rfc3912]]. Submit a `whois` request about a domain name, and get
 back the information published about that domain.
