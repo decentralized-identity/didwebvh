@@ -2,6 +2,38 @@
 
 The following lists the substantive changes in each version of the specification.
 
+- Version 1.1
+  - Adds the `did:webvh:1.1` `method` value. Resolvers support both
+    `did:webvh:1.0` and `did:webvh:1.1`, and a v1.0 DID can be upgraded, as
+    described in [Upgrading from v1.0 to v1.1](#upgrading-from-v10-to-v11).
+  - Adds the post-quantum [[ref: Data Integrity]] cryptosuites
+    `mldsa44-jcs-2024` and `mldsa65-jcs-2024` [[spec:di-quantum-resistant]],
+    for [[ref: ML-DSA]]-44 and ML-DSA-65 keys, alongside `eddsa-jcs-2022` for
+    Ed25519 keys, for both log entry proofs and witness proofs. Also adds
+    `mldsa87-jcs-2024`, for ML-DSA-87 keys, pending its addition to
+    [[spec:di-quantum-resistant]]. Each
+    permitted cryptosuite is identified as post-quantum or not, and a proof's
+    cryptosuite has to match its key type. See the
+    [parameters](#didwebvh-did-method-parameters) and [Key Types and
+    Encodings](#key-types-and-encodings).
+  - Follows the [[ref: did:key]] specification for the `verificationMethod`
+    of proofs signed by ML-DSA keys, `did:key:<multikey>#vm`, which does not
+    repeat the large public key in the fragment. The form for Ed25519 keys,
+    `did:key:<multikey>#<multikey>`, is unchanged. See [Proof Verification
+    Methods](#proof-verification-methods).
+  - Requires resolvers to accept a `did.jsonl` file of up to 20 MiB and a
+    `did-witness.json` file of up to 1 MiB, measured before compression, in
+    place of a suggested 5 MiB cap, to allow for post-quantum proofs.
+    [[ref: DID Controllers]] keep within these sizes, and serve the files with
+    HTTP compression. See [The DID Log File](#the-did-log-file).
+  - Notes that, as [[ref: Data Integrity]] has always permitted, a
+    [[ref: log entry]] can have more than one proof, such as one Ed25519 and
+    one post-quantum proof. See [The DID Log File](#the-did-log-file).
+  - Adds the rule that once a [[ref: log entry]] has a proof that uses a
+    post-quantum cryptosuite, every later entry has to have one. See
+    [Post-Quantum Proofs](#post-quantum-proofs) and [Post Quantum
+    Attacks](#post-quantum-attacks).
+
 - Version 1.0
   - Adds clarifications about the handling of default values for unspecified parameters when introduced, and defines that `null` should **NOT** be used for parameters, to ensure that the parameter data types are always retained.
   - Removes the `weight` value and clarifies permitted values of `threshold`.
