@@ -117,3 +117,9 @@ are listed in the [Version Changelog](#didwebvh-version-changelog).
 5. **Log entry schema.** [[ref: Log entries]] from the upgrading entry
    onward can be validated against the v2.0 [log entry
    schema](https://raw.githubusercontent.com/decentralized-identity/didwebvh/refs/heads/main/schemas/v2.0/log_entry.json).
+
+6. **Witness proof count.** Before publishing the upgrading entry, the
+   [[ref: DID Controller]] **MUST** ensure that `did-witness.json` meets the
+   [per-version proof count limit](#the-witness-proofs-file), even for
+   earlier entries published under v1.0. Otherwise, v2.0 resolution fails,
+   including when selecting an earlier [[ref: DIDDoc]] version.
